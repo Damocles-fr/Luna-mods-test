@@ -16,7 +16,7 @@ import { copyToClipboard } from "../../../shared/clipboard";
 import { diagnose } from "./diagnose";
 import { CATALOG, catalogPageOf, setShortcuts as saveShortcuts, settingsChanged, shortcutOf, storage, type Shortcut } from "./storage";
 
-type SwitchKey = "history" | "hideStudio" | "hidePurchases" | "renameProfiles" | "compactArtists";
+type SwitchKey = "history" | "hideStudio" | "hidePurchases" | "renameProfiles" | "hideScrollbar" | "compactArtists" | "compactPages";
 
 const useRefresh = () => {
 	const [, refresh] = React.useReducer((count: number) => count + 1, 0);
@@ -108,14 +108,37 @@ export const Settings = () => {
 				<LunaSwitchSetting title="Hide Studio" checked={storage.hideStudio} onChange={setSwitch("hideStudio")} />
 				<LunaSwitchSetting title="Hide Purchases" checked={storage.hidePurchases} onChange={setSwitch("hidePurchases")} />
 				<LunaSwitchSetting title="Rename Profiles to Artists" checked={storage.renameProfiles} onChange={setSwitch("renameProfiles")} />
+				<LunaSwitchSetting
+					title="Hide the sidebar's scrollbar"
+					desc="When the sidebar is too long for the window it scrolls as a whole; the mouse wheel still works without the scrollbar"
+					checked={storage.hideScrollbar}
+					onChange={setSwitch("hideScrollbar")}
+				/>
 			</LunaSettings>
 
 			<LunaSettings title="Pages" desc="TIDAL's own pages">
 				<LunaSwitchSetting
 					title="Compact Your Favorite Artists"
-					desc="Less space between the artists, and no light frame around their pictures"
+					desc="Less space between the artists, more of them per row, no light frame around their pictures"
 					checked={storage.compactArtists}
 					onChange={setSwitch("compactArtists")}
+				/>
+				<LunaNumberSetting
+					title="Artists per row"
+					desc="On the compact Your Favorite Artists page"
+					min={3}
+					max={12}
+					value={storage.artistsPerRow}
+					onNumber={(count: number) => {
+						storage.artistsPerRow = count;
+						update();
+					}}
+				/>
+				<LunaSwitchSetting
+					title="Compact grid pages"
+					desc="Pages of covers opened from the sidebar's shortcuts (albums, mixes, playlists...): less space between the rows"
+					checked={storage.compactPages}
+					onChange={setSwitch("compactPages")}
 				/>
 			</LunaSettings>
 

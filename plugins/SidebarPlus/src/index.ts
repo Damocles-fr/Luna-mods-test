@@ -3,7 +3,7 @@ import { StyleTag } from "@luna/lib";
 import { Page } from "@luna/ui";
 import React from "react";
 
-import { startArtistsPage } from "./artistsPage";
+import { startGridPages } from "./gridPages";
 import { startHistory } from "./history";
 import { HISTORY_STYLES, HistoryPage } from "./HistoryPage";
 import { followedPath, navigate, watchPages } from "./navigation";
@@ -19,7 +19,7 @@ new StyleTag("SidebarPlus-pages", unloads, HISTORY_STYLES);
 
 startHistory(unloads);
 watchPages(unloads);
-startArtistsPage(unloads);
+startGridPages(unloads);
 
 const HISTORY_PAGE = "SidebarPlusHistory";
 const historyPage = Page.register(HISTORY_PAGE, unloads, React.createElement(HistoryPage));

@@ -1,6 +1,6 @@
 import { getRouter } from "@luna/lib";
 
-import { artistsState } from "./artistsPage";
+import { gridState } from "./gridPages";
 import { history, sessionStart } from "./history";
 import { lastPage } from "./navigation";
 import { sidebarRoot, sidebarState } from "./sidebar";
@@ -71,7 +71,10 @@ export const diagnose = () => {
 			hideStudio: storage.hideStudio,
 			hidePurchases: storage.hidePurchases,
 			renameProfiles: storage.renameProfiles,
+			hideScrollbar: storage.hideScrollbar,
 			compactArtists: storage.compactArtists,
+			artistsPerRow: storage.artistsPerRow,
+			compactPages: storage.compactPages,
 		})}`,
 		`shortcuts: ${storage.shortcuts.map((shortcut) => `${shortcut.enabled ? "on" : "off"} ${shortcut.label}${shortcut.follow ? " (follows)" : ""} → ${shortcut.path}`).join(" | ")}`,
 		`last track recorded: ${history.plays.at(-1) ? `${history.plays.at(-1)!.title} at ${new Date(history.plays.at(-1)!.at).toLocaleString()}` : "none"}, session started ${new Date(sessionStart).toLocaleString()}`,
@@ -82,9 +85,9 @@ export const diagnose = () => {
 		`renamed: ${sidebarState.renamed.join(" | ") || "nothing"}`,
 		`height: ${sidebarState.height}`,
 		"",
-		"## Your Favorite Artists page",
-		`status: ${artistsState.status}`,
-		...artistsState.layout,
+		"## Grid pages (Your Favorite Artists and the shortcuts' pages)",
+		`status: ${gridState.status}`,
+		...gridState.layout,
 		"",
 		"## Sidebar",
 		...(root ? describeSidebar(root) : ["(sidebar not found)"]),

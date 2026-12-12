@@ -1,6 +1,6 @@
 # Sidebar Plus
 
-More from TIDAL's left sidebar: a play history, one-click access to pages TIDAL hides away, a tidier list, and a more compact Your Favorite Artists page.
+More from TIDAL's left sidebar: a play history, one-click access to pages TIDAL hides away, a tidier list, and more compact pages of covers.
 
 Every feature can be switched off in the plugin's settings: **Luna Settings > Plugins > Sidebar Plus**.
 
@@ -9,9 +9,9 @@ Every feature can be switched off in the plugin's settings: **Luna Settings > Pl
 - **History**: every track you play, for this session or all time.
 - **Shortcuts**: TIDAL pages that take several clicks to reach, one click away in the sidebar (21 to choose from).
 - **Track playing pages**: Related Artists, Related Albums and More Albums by This Artist, always for the track you're listening to.
-- **Scrolling sidebar**: with many entries, the sidebar's top block scrolls (no scrollbar), so Collection and your playlists stay in view.
+- **Scrolling sidebar**: with many entries, the whole sidebar scrolls as one block, like a page. Its scrollbar can be hidden.
 - **Clean up**: hide Studio and Purchases, rename Profiles to Artists.
-- **Compact Your Favorite Artists**: less space between the artists, no light frame around their pictures.
+- **Compact pages**: Your Favorite Artists with 6 artists per row and no frame around their pictures; less space between the rows of the shortcuts' pages of covers.
 - **Diagnostic report**: one click copies what the plugin sees, to share when something breaks.
 
 ## History
@@ -91,7 +91,10 @@ These pages open for what you're listening to now, not for a fixed album.
 
 ### Long sidebar
 
-When the entries don't all fit, the block with Home, Feed, Explore and the plugin's entries scrolls with the mouse wheel, without a scrollbar. Collection and your playlists keep at least a few rows on screen.
+When the entries don't all fit in the window, the whole sidebar scrolls as one block: Home, Feed, Explore, the plugin's entries, Collection and your playlists. Nothing overlaps.
+
+- The scrollbar is TIDAL's own. **Hide the sidebar's scrollbar** in the settings removes it; the mouse wheel still scrolls.
+- The playlists list keeps a usable height, and still scrolls on its own when you have many playlists.
 
 ## Clean up
 
@@ -100,17 +103,21 @@ TIDAL's own sidebar entries. Each switch is on by default.
 - **Hide Studio**: TIDAL's upload space for artists.
 - **Hide Purchases**: in Collection.
 - **Rename Profiles to Artists**: in Collection, the people and artists you follow.
+- **Hide the sidebar's scrollbar** (off by default): see [Long sidebar](#long-sidebar).
 
 Switching one off puts TIDAL's entry back at once.
 
-## Your Favorite Artists page
+## Compact pages
 
-TIDAL's Your Favorite Artists page (opened from its shortcut, or from Home's "View all") is made more compact:
+TIDAL gives every cell of its grids the height of its tallest kind of card, which leaves big gaps between the rows. Sidebar Plus fits the rows to their cards.
 
-- less space between the artists, especially between rows;
-- no light frame around the artists' pictures.
+- **Your Favorite Artists** (from its shortcut, or from Home's "View all"):
+  - **6 artists per row** by default (**Artists per row**, 3 to 12), the pictures sized to fit;
+  - little space between the rows and the artists;
+  - no light frame around the pictures.
+- **Pages of covers opened from the shortcuts** (Suggested New Albums, Custom Mixes, Popular Playlists…): less space between the rows. Lists of tracks don't change.
 
-It changes the look only: the page lists the artists TIDAL gives it. Switch it off with **Compact Your Favorite Artists** in the settings.
+It changes the look only: the pages show what TIDAL gives them. Settings: **Compact Your Favorite Artists**, **Artists per row**, **Compact grid pages**.
 
 ## When something doesn't work
 
@@ -119,4 +126,4 @@ TIDAL updates often change its sidebar and pages.
 1. Open the settings and press **Copy report**, at the bottom.
 2. Paste the report in an [issue](https://github.com/Damocles-fr/Luna-mods-test/issues).
 
-The report lists the sidebar's entries, what was hidden or renamed, the sidebar's heights, and how the Your Favorite Artists page is laid out. It holds no password or token.
+The report lists the sidebar's entries, what was hidden or renamed, the sidebar's heights, and how the last page of covers is laid out. It holds no password or token.

@@ -28,9 +28,9 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 - **History**: every track played, this session or all time, with Play all, filter and clear.
 - **Shortcuts** to pages TIDAL hides away: Your Favorite Artists, My Most Listened, Suggested New Albums, Related Artists, and 17 more to add.
 - **Track playing pages**: Related Artists, Related Albums and More Albums by This Artist open for what you're listening to.
-- **Scrolling sidebar** when there are many entries, without a scrollbar.
+- **Scrolling sidebar**: the whole sidebar scrolls when there are many entries (scrollbar can be hidden).
 - **Clean up**: hide Studio and Purchases, rename Profiles to Artists.
-- **Compact Your Favorite Artists** page.
+- **Compact pages**: Your Favorite Artists with 6 per row, less space between rows on the shortcuts' pages of covers.
 
 ### [Fast Collection](plugins/FastCollection)
 

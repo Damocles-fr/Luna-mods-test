@@ -98,8 +98,13 @@ export const storage = await ReactiveStore.getPluginStorage("SidebarPlus", {
 	hideStudio: true,
 	hidePurchases: true,
 	renameProfiles: true,
-	/** TIDAL's Your Favorite Artists page with less space between the artists */
+	/** The whole sidebar's scrollbar hidden (it still scrolls) */
+	hideScrollbar: false,
+	/** TIDAL's Your Favorite Artists page: less space, `artistsPerRow` artists per row */
 	compactArtists: true,
+	artistsPerRow: 6,
+	/** Grid pages opened from the shortcuts: rows only as tall as their cards */
+	compactPages: true,
 });
 
 /**
