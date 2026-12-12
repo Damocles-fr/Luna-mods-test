@@ -1,3 +1,4 @@
+import { contentBox, listLayout } from "./nativeLayout";
 import { topBarSpace } from "./pageLayout";
 
 export type View = "list" | "grid";
@@ -46,7 +47,7 @@ export const createViewToggle = (active: View, onPick: (view: View) => void) => 
 export const nativeToggleState = { line: "not shown yet" };
 
 /** TIDAL's page title ("Albums", "Artists"): the first heading in its page */
-const nativeTitle = () => {
+export const nativeTitle = () => {
 	const main = document.querySelector<HTMLElement>("main#main, main");
 	if (!main) return undefined;
 	return [...main.querySelectorAll<HTMLElement>("h1, h2")].find(
@@ -62,41 +63,28 @@ const textBox = (element: HTMLElement) => {
 	return box.width > 0 ? box : element.getBoundingClientRect();
 };
 
-/** TIDAL's buttons on the title's line (sort order, menu): the switch goes after them */
-const lineEnd = (title: HTMLElement, box: DOMRect, main: HTMLElement | null) => {
-	let right = box.right;
-	const middle = box.top + box.height / 2;
-	for (const control of (main ?? document).querySelectorAll<HTMLElement>("button, a, [role=button], input, select")) {
-		if (title.contains(control)) continue;
-		const rect = control.getBoundingClientRect();
-		if (rect.width === 0 || rect.top > middle || rect.bottom < middle || rect.left < box.right - 2 || rect.left > right + 120) continue;
-		right = Math.max(right, rect.right);
-	}
-	return right;
-};
-
-/** Places the switch on the line of TIDAL's page title, after its buttons, following it when the page scrolls */
+/** Places the switch at the right end of TIDAL's title line, where it is on the list, following it when the page scrolls */
 export const placeOnNative = (toggle: HTMLElement) => {
 	const main = document.querySelector<HTMLElement>("main#main, main");
 	const title = nativeTitle();
 	const height = toggle.getBoundingClientRect().height || 34;
+	const width = toggle.getBoundingClientRect().width || 150;
 	// The switch lives outside TIDAL's page: give it the page's text color and font
 	const reference = title ?? main;
 	if (reference) {
-		const style = getComputedStyle(reference);
-		toggle.style.color = style.color;
+		toggle.style.color = getComputedStyle(reference).color;
 		toggle.style.fontFamily = getComputedStyle(main ?? reference).fontFamily;
 	}
-	if (title) {
+	const area = title ? contentBox(title) : undefined;
+	if (title && area) {
 		const box = textBox(title);
-		const right = lineEnd(title, box, main);
 		const top = box.top + box.height / 2 - height / 2;
 		const mainTop = main ? main.getBoundingClientRect().top + topBarSpace : 0;
-		toggle.style.left = `${Math.round(right + 20)}px`;
+		toggle.style.left = `${Math.round(area.right - listLayout.right - width)}px`;
 		toggle.style.top = `${Math.round(top)}px`;
 		toggle.style.right = "";
 		toggle.style.visibility = top < mainTop - height / 2 ? "hidden" : "visible";
-		nativeToggleState.line = `after TIDAL's title <${title.tagName.toLowerCase()} class="${String(title.className).slice(0, 50)}"> "${title.textContent?.trim().slice(0, 30)}" at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)} and its buttons (to ${Math.round(right)}px), font ${getComputedStyle(title).fontSize}; switch at ${toggle.style.left},${toggle.style.top} ${Math.round(toggle.getBoundingClientRect().width)}x${Math.round(height)}, color ${toggle.style.color}`;
+		nativeToggleState.line = `right of TIDAL's title line <${title.tagName.toLowerCase()} class="${String(title.className).slice(0, 50)}"> "${title.textContent?.trim().slice(0, 30)}" at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}, font ${getComputedStyle(title).fontSize}; switch at ${toggle.style.left},${toggle.style.top} ${Math.round(width)}x${Math.round(height)}, color ${toggle.style.color}`;
 		return;
 	}
 	// No title found: top right of the page, under TIDAL's top bar

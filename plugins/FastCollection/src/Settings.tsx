@@ -24,6 +24,16 @@ export const Settings = () => {
 				<LunaSwitchSetting title="Albums as a list" checked={storage.albumsList} onChange={setList("albums")} />
 				<LunaSwitchSetting title="Artists as a list" checked={storage.artistsList} onChange={setList("artists")} />
 				<LunaSwitchSetting
+					title="Compact TIDAL's grid"
+					desc="TIDAL's grid pages get the list's margins, and their title, switch, filter and first row sit where the list has them, so switching views moves nothing"
+					checked={storage.compactGrid}
+					onChange={(_: unknown, checked?: boolean) => {
+						storage.compactGrid = checked ?? false;
+						settingsChanged();
+						refresh();
+					}}
+				/>
+				<LunaSwitchSetting
 					title="Covers and pictures"
 					desc="Turn off for plain text rows"
 					checked={storage.images}

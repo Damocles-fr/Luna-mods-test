@@ -13,6 +13,8 @@ export const storage = await ReactiveStore.getPluginStorage("FastCollection", {
 	artistsList: true,
 	/** Covers and artist pictures in the rows */
 	images: true,
+	/** TIDAL's grid pages get the list's margins and places, so switching views keeps everything in place */
+	compactGrid: true,
 	albumSort: { by: "added", desc: true } as Sort<AlbumSortBy>,
 	artistSort: { by: "added", desc: true } as Sort<ArtistSortBy>,
 	/** All, ALBUM, EP or SINGLE */

@@ -1,8 +1,9 @@
 import { type LunaUnloads } from "@luna/core";
 import { redux, safeInterval, safeTimeout } from "@luna/lib";
 
-import { listMode, setListMode, type Kind } from "./storage";
-import { createViewToggle, placeOnNative } from "./viewToggle";
+import { alignNative, restoreNative } from "./nativeLayout";
+import { listMode, setListMode, storage, type Kind } from "./storage";
+import { createViewToggle, nativeTitle, placeOnNative } from "./viewToggle";
 
 /** The plugin's two pages, opened as /not-found?<name> like every Luna page */
 export const PAGES: Record<Kind, string> = { albums: "FastCollectionAlbums", artists: "FastCollectionArtists" };
@@ -93,6 +94,19 @@ const updateToggle = () => {
 	placeOnNative(toggle);
 };
 
+/** TIDAL's grid is moved to the list's places while it draws, then left alone (it may scroll) */
+let alignUntil = 0;
+const ALIGN_MS = 4_000;
+const alignTick = () => {
+	if (Date.now() > alignUntil) return;
+	const kind = kindOfPath(location.pathname);
+	if (kind === undefined || listMode(kind) || !storage.compactGrid) return;
+	const title = nativeTitle();
+	if (!title) return;
+	alignNative(title);
+	updateToggle();
+};
+
 export const startNavigation = (unloads: LunaUnloads) => {
 	unloads.add(() => document.getElementById(TOGGLE_ID)?.remove());
 
@@ -128,6 +142,8 @@ export const startNavigation = (unloads: LunaUnloads) => {
 			log(`${kind} grid shown → list`);
 			safeTimeout(unloads, () => openList(kind, true));
 		}
+		restoreNative();
+		if (kind !== undefined) alignUntil = Date.now() + ALIGN_MS;
 		safeTimeout(unloads, updateToggle, 50);
 		safeTimeout(unloads, snapshotNative, 2_000);
 	});
@@ -148,11 +164,18 @@ export const startNavigation = (unloads: LunaUnloads) => {
 		window.removeEventListener("resize", follow);
 	});
 	safeInterval(unloads, updateToggle, 500);
+	safeInterval(unloads, alignTick, 100);
+	unloads.add(restoreNative);
 
 	const kind = kindOfPath(location.pathname);
 	if (kind !== undefined && listMode(kind)) openList(kind, true);
+	if (kind !== undefined) alignUntil = Date.now() + ALIGN_MS;
 	updateToggle();
 };
 
 /** Shows or hides the grid pages' button after a setting changed */
-export const settingsChanged = () => updateToggle();
+export const settingsChanged = () => {
+	if (!storage.compactGrid) restoreNative();
+	else alignUntil = Date.now() + ALIGN_MS;
+	updateToggle();
+};

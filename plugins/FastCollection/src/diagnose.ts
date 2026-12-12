@@ -3,6 +3,7 @@ import { redux } from "@luna/lib";
 import { loadLog, snapshot, tidalFavoriteCount } from "./favorites";
 import { nativePageState, navLog } from "./navigation";
 import { pageLayoutState } from "./pageLayout";
+import { nativeLayoutState } from "./nativeLayout";
 import { nativeToggleState } from "./viewToggle";
 import { storage, type Kind } from "./storage";
 
@@ -44,7 +45,15 @@ export const diagnose = () => {
 		`session: user ${state.session?.userId !== undefined ? "found" : "missing"}, country ${state.session?.countryCode ?? "?"}`,
 		"",
 		"## Plugin",
-		`settings: ${JSON.stringify({ albumsList: storage.albumsList, artistsList: storage.artistsList, images: storage.images, albumSort: storage.albumSort, artistSort: storage.artistSort, albumType: storage.albumType })}`,
+		`settings: ${JSON.stringify({
+			albumsList: storage.albumsList,
+			artistsList: storage.artistsList,
+			images: storage.images,
+			compactGrid: storage.compactGrid,
+			albumSort: storage.albumSort,
+			artistSort: storage.artistSort,
+			albumType: storage.albumType,
+		})}`,
 		describeList("albums"),
 		describeList("artists"),
 		`first album: ${albums[0] ? JSON.stringify(albums[0]).slice(0, 400) : "none"}`,
@@ -62,6 +71,7 @@ export const diagnose = () => {
 		"",
 		"## TIDAL's grid page (last time it was shown)",
 		`List / Grid switch: ${nativeToggleState.line}`,
+		...nativeLayoutState.lines,
 		...nativePageState.lines,
 	];
 	const report = lines.join("\n");

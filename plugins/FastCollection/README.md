@@ -4,7 +4,7 @@ TIDAL's **Collection > Albums** and **Collection > Artists** pages draw every fa
 
 ## See and sort by popularity
 
-TIDAL scores every album and artist from 0 to 100 by how much they're played, but never shows it. Fast Collection draws it as a bar on each row, and sorts by it in one click:
+TIDAL scores every album and artist from 0 to 100 by how much they're played, but never shows it. Fast Collection draws it as a bar on each row, and sorts by it with one click on the **Popularity** column:
 
 - your **most popular albums** first, or the hidden gems nobody plays;
 - your **favorite artists by popularity**, from stars to the ones only you listen to.
@@ -12,9 +12,10 @@ TIDAL scores every album and artist from 0 to 100 by how much they're played, bu
 ## Everything else
 
 - **Everything at once**: all your favorites are loaded in a few large requests (thousands of albums in seconds), and only the rows on screen are drawn, so scrolling stays smooth whatever the size.
-- **Instant sorting** with one click on a sort (or a column title); click it again to reverse the order. Your choice is remembered.
-  - Albums: Added, Title, Artist, Label, Release date, **Popularity**, Length, Tracks, Quality (Max first, Dolby Atmos before stereo), Random (click again to shuffle again).
-  - Artists: Added, Name, **Popularity**, Your albums (how many of your favorite albums are theirs), Latest album (the newest of your favorite albums by them), Random.
+- **Instant sorting**: click a column title to sort by it, click it again to reverse the order. Your choice is remembered.
+  - Albums: Title, Artist, Label, Quality (Max first, Dolby Atmos before stereo), Year, Tracks, Length, **Popularity**, Added.
+  - Artists: Name, Latest of your albums (the newest of your favorite albums by them), Albums (how many of your favorite albums are theirs), **Popularity**, Added.
+  - **⤮ Random** shuffles the list; click it again to shuffle again.
 - **Filter as you type**: by title, artist or year (accents and case ignored). Esc clears it.
 - **Albums / EPs / Singles**: show one kind only, with counts.
 - Album rows: cover, title (E for explicit), artists, record label, quality (Max, Atmos), year, tracks, length, popularity and the date you added it.
@@ -26,8 +27,8 @@ TIDAL scores every album and artist from 0 to 100 by how much they're played, bu
 
 ## Switching views
 
-- A **List / Grid** switch next to the page title goes back to TIDAL's own page, and keeps that choice for the page.
-- TIDAL's page shows the same switch on its title's line, after its own buttons, to bring the list back.
+- A **List / Grid** switch at the right end of the title's line goes to TIDAL's own page, and keeps that choice for the page. TIDAL's page shows the same switch at the same place to bring the list back.
+- TIDAL's grid gets the list's margins: its title, the switch, the filter field and the first albums sit exactly where they are on the list, so switching views moves nothing. This can be turned off in the settings (**Compact TIDAL's grid**).
 - The same choice is in the plugin's settings (**Luna Settings > Plugins > Fast Collection**), with an option to hide covers for plain text rows.
 
 ## Diagnostic

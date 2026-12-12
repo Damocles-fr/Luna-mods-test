@@ -2,6 +2,8 @@ import { type LunaUnloads } from "@luna/core";
 import { safeInterval } from "@luna/lib";
 import type { Page } from "@luna/ui";
 
+import { measureList } from "./nativeLayout";
+
 // Same approach as Sidebar Plus's plugin pages (plugins/SidebarPlus/src/pageLayout.ts)
 
 /** Where the plugin's last page opened sat in TIDAL's window, for the diagnostic report */
@@ -92,6 +94,7 @@ export const layoutPages = (unloads: LunaUnloads, pages: { name: string; page: P
 		hideSiblings(shown.page.root);
 		keepTopBarSpace(shown.page.root);
 		if (!measured) measured = measure(shown.name, shown.page);
+		measureList(shown.page.root);
 	};
 	safeInterval(unloads, update, 250);
 };

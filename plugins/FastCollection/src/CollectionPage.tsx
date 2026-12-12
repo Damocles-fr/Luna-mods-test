@@ -416,7 +416,13 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 				pendingArtist = undefined;
 			}
 			// The title in TIDAL's own style, when its page was seen
-			if (title.current && nativeTitleStyle.fontSize) Object.assign(title.current.style, nativeTitleStyle);
+			if (title.current && nativeTitleStyle.fontFamily)
+				Object.assign(title.current.style, {
+					fontFamily: nativeTitleStyle.fontFamily,
+					fontWeight: nativeTitleStyle.fontWeight,
+					letterSpacing: nativeTitleStyle.letterSpacing,
+					fontSize: nativeTitleStyle.fontSize,
+				});
 		};
 		opened();
 		const unloads = new Set<() => void>();
@@ -485,25 +491,26 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 
 	return (
 		<div className="fc-page" ref={top}>
-			<header className="fc-header" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 20px", margin: 0, padding: 0 }}>
-				<h1 ref={title} style={{ margin: 0, padding: 0, flex: "0 1 auto", width: "auto", minWidth: 0 }}>
+			<header className="fc-header" style={{ display: "flex", alignItems: "center", gap: "14px", minHeight: "34px", margin: 0, padding: 0 }}>
+				<h1 ref={title} style={{ margin: 0, padding: 0, flex: "0 0 auto", width: "auto", minWidth: 0 }}>
 					{kind === "albums" ? "Albums" : "Artists"}
 				</h1>
+				<span className="fc-meta">
+					{visible.length !== total ? `${number.format(visible.length)} of ${number.format(total)} ${noun}` : `${number.format(total)} ${noun}`}
+					<RefreshIcon loading={loaded.loading} onClick={() => ensure(kind, true)} />
+					{loaded.error && (
+						<span className="fc-error">
+							{" "}
+							Couldn't load ({loaded.error}).{" "}
+							<button className="fc-text-btn" onClick={() => ensure(kind, true)}>
+								Retry
+							</button>
+						</span>
+					)}
+				</span>
+				<span style={{ flex: "1 1 auto" }} />
 				<ViewToggle kind={kind} />
 			</header>
-			<div className="fc-meta">
-				{visible.length !== total ? `${number.format(visible.length)} of ${number.format(total)} ${noun}` : `${number.format(total)} ${noun}`}
-				<RefreshIcon loading={loaded.loading} onClick={() => ensure(kind, true)} />
-				{loaded.error && (
-					<span className="fc-error">
-						{" "}
-						Couldn't load ({loaded.error}).{" "}
-						<button className="fc-text-btn" onClick={() => ensure(kind, true)}>
-							Retry
-						</button>
-					</span>
-				)}
-			</div>
 
 			<div className="fc-toolbar">
 				<input
@@ -520,28 +527,6 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 						{artistFilter.name} <span aria-hidden="true">✕</span>
 					</button>
 				)}
-				<div className="fc-tabs fc-sorts" role="group" aria-label="Sort">
-					{sorts.map((option) => {
-						const on = option.by === sort.by;
-						return (
-							<button
-								key={option.by}
-								className={on ? "fc-tab fc-on" : "fc-tab"}
-								onClick={() => setSort(option.by)}
-								title={
-									option.by === "random"
-										? "Random order: click again to shuffle again"
-										: on
-											? "Click to reverse the order"
-											: `Sort by ${option.label.toLowerCase()}`
-								}
-							>
-								{option.label}
-								{on && <span className="fc-arrow">{option.by === "random" ? " ⤮" : sort.desc ? " ↓" : " ↑"}</span>}
-							</button>
-						);
-					})}
-				</div>
 				{kind === "albums" && (
 					<div className="fc-tabs">
 						{TYPES.filter((type) => type.value === "all" || (typeCounts[type.value] ?? 0) > 0).map((type) => (
@@ -555,6 +540,13 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 						))}
 					</div>
 				)}
+				<button
+					className={sort.by === "random" ? "fc-btn fc-random fc-btn-on" : "fc-btn fc-random"}
+					onClick={() => setSort("random")}
+					title={sort.by === "random" ? "Shuffle again (click a column title to sort again)" : "Random order"}
+				>
+					⤮ Random
+				</button>
 			</div>
 
 			<div className={`fc-columns ${kind === "albums" ? "fc-album-row" : "fc-artist-row"}`}>
@@ -590,25 +582,23 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 // Colors are see-through whites over whatever is behind (TIDAL's background or a theme's), text keeps the page's color
 export const STYLES = `
 .fc-page { padding: 16px 40px 160px; color: inherit; }
-.fc-header h1 { font-size: 40px; font-weight: 700; line-height: 1.15; }
-.fc-meta { display: flex; align-items: center; flex-wrap: wrap; opacity: .6; font-size: 14px; margin-top: 6px; min-height: 22px; }
+.fc-header h1 { font-size: 25px; font-weight: 700; line-height: 32px; white-space: nowrap; }
+.fc-meta { display: inline-flex; align-items: center; flex-wrap: wrap; opacity: .6; font-size: 14px; white-space: nowrap; }
 .fc-refresh { opacity: .7; }
 .fc-refresh:hover, .fc-refresh:focus-visible { opacity: 1; background: rgba(255,255,255,.12); outline: none; }
 .fc-spinning svg { animation: fc-spin 1s linear infinite; }
 @keyframes fc-spin { to { transform: rotate(360deg); } }
 .fc-error { color: #ff8080; }
 .fc-text-btn { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-.fc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; padding: 0; background: transparent; }
+.fc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; padding: 0; background: transparent; }
 .fc-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.08); }
 .fc-tab { border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 600; color: inherit; opacity: .7; background: transparent; cursor: pointer; white-space: nowrap; }
 .fc-tab:hover { opacity: 1; }
 .fc-tab.fc-on { background: rgba(255,255,255,.16); opacity: 1; }
 .fc-count { opacity: .6; font-weight: 500; }
-.fc-filter { border: 0; outline: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; color: inherit; background: rgba(255,255,255,.08); width: 260px; }
+.fc-filter { box-sizing: border-box; height: 40px; border: 0; outline: 0; border-radius: 999px; padding: 0 18px; font: inherit; font-size: 14px; color: inherit; background: rgba(255,255,255,.08); width: 320px; }
 .fc-filter:focus { background: rgba(255,255,255,.14); }
 .fc-filter::placeholder { color: inherit; opacity: .5; }
-.fc-sorts { flex-wrap: wrap; }
-.fc-arrow { opacity: .8; }
 .fc-btn { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; color: inherit; background: rgba(255,255,255,.08); cursor: pointer; white-space: nowrap; }
 .fc-btn:hover:not(:disabled) { background: rgba(255,255,255,.16); }
 .fc-chip { background: rgba(255,255,255,.16); padding: 8px 14px; }
@@ -627,7 +617,9 @@ export const STYLES = `
 	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.4fr) 44px 92px 100px; }
 	.fc-c-label, .fc-c-quality, .fc-c-small { display: none !important; }
 }
-.fc-columns { padding: 10px 10px 8px; margin-top: 8px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .55; user-select: none; }
+.fc-btn-on { background: rgba(255,255,255,.2); }
+.fc-random { height: 40px; padding: 0 16px; }
+.fc-columns { padding: 10px 10px 8px; margin-top: 16px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .55; user-select: none; }
 .fc-col { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-sortable { cursor: pointer; }
 .fc-sortable:hover { opacity: 1; }
