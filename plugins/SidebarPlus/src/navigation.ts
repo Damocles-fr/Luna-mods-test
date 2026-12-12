@@ -1,8 +1,7 @@
 import { type LunaUnloads } from "@luna/core";
 import { MediaItem, observe, redux, safeTimeout } from "@luna/lib";
 
-import { becauseSeen, completeAlbum, findBecauseAlbum } from "./because";
-import { BECAUSE_SECTION, setDiscovered, setShortcuts, storage, type PageLink, type Shortcut } from "./storage";
+import { setShortcuts, storage, type PageLink, type Shortcut } from "./storage";
 
 /** Opens a TIDAL page, as TIDAL's own links do */
 export const navigate = (path: string) => {
@@ -43,10 +42,10 @@ const isLunaPage = (path: string) => path.startsWith("/not-found");
 /** The last TIDAL page shown before the settings, for the diagnostic report */
 export let lastPage: PageLink | undefined;
 
-const MAX_BECAUSE = 30;
 // "View all" pages of one item (an artist's albums...) are no use as shortcuts, those of an album page's sections are
 const ITEM_PAGE = /^\/(artist|album|playlist|mix|track|video|profile|user)s?\//i;
 const VIEW_ALL = `a[data-test="view-all-link"], a[href*="/view-all"], a[href*="/single-module-page/"]`;
+const SECTION_PAGE = `a[href*="/single-module-page/"]`;
 const SIDEBAR = `[data-test="main-layout-sidebar-wrapper"], aside#sidebar`;
 const PLUGIN_PAGE = ".sp-page";
 
@@ -86,46 +85,6 @@ const refreshShortcuts = (link: PageLink) => {
 	if (changed) setShortcuts(shortcuts);
 };
 
-/** "Because you listened to Meds" reads "Meds" */
-export const becauseAlbum = (label: string) => label.replace(/^because you listened to\s*:?\s*/i, "").trim();
-
-/** Keeps TIDAL's "Because you listened to" rows, with their album, for the plugin's page of them */
-const rememberBecause = (link: Element, path: string) => {
-	const album = findBecauseAlbum(link);
-	const known = storage.discovered.find((page) => samePath(page.path, path));
-	const label = becauseAlbum(album?.title ?? "") || known?.label || "";
-	const page: PageLink = {
-		...known,
-		label,
-		path,
-		at: Date.now(),
-		...(album?.id !== undefined && { albumId: album.id }),
-		...(album?.cover && { cover: album.cover }),
-		...(album?.artist && { artist: album.artist }),
-		src: album?.src ?? known?.src ?? "none",
-	};
-	// The album changed: its old cover and artist go
-	if (known && known.albumId !== undefined && page.albumId !== known.albumId) {
-		if (!album?.cover) delete page.cover;
-		if (!album?.artist) delete page.artist;
-	}
-	const others = storage.discovered.filter((other) => !samePath(other.path, path));
-	setDiscovered([...others, page].slice(-MAX_BECAUSE));
-	becauseSeen(path);
-	void completeAlbum(page);
-};
-
-/** Reads a "Because you listened to" row from its "View all" link */
-export const readBecause = (link: Element) => {
-	const path = link.getAttribute("href");
-	if (path && BECAUSE_SECTION.test(path)) rememberBecause(link, path);
-};
-
-const remember = (link: Element, found: PageLink) => {
-	refreshShortcuts(found);
-	if (BECAUSE_SECTION.test(found.path)) rememberBecause(link, found.path);
-};
-
 export const watchPages = (unloads: LunaUnloads) => {
 	redux.intercept("router/NAVIGATED", unloads, ({ path, search }) => {
 		const full = `${path}${search ?? ""}`;
@@ -142,12 +101,12 @@ export const watchPages = (unloads: LunaUnloads) => {
 		);
 	});
 
-	// Sections of Home and of album pages ("My Most Listened", "Related Artists"...) link their full page
-	observe<HTMLAnchorElement>(unloads, VIEW_ALL, (link) => {
+	// Album pages' sections ("Related Artists", "More Albums by"...) link their full page: the shortcuts to them follow its address
+	observe<HTMLAnchorElement>(unloads, SECTION_PAGE, (link) => {
 		const href = link.getAttribute("href");
 		// Not the sidebar's links, nor those of the plugin's pages (they open these pages too)
 		if (!href?.startsWith("/") || ITEM_PAGE.test(href) || link.closest(SIDEBAR) || link.closest(PLUGIN_PAGE)) return;
 		// The section is drawn a moment after its link
-		safeTimeout(unloads, () => remember(link, { label: sectionTitle(link) ?? labelFromPath(href) ?? href, path: href }), 500);
+		safeTimeout(unloads, () => refreshShortcuts({ label: sectionTitle(link) ?? labelFromPath(href) ?? href, path: href }), 500);
 	});
 };

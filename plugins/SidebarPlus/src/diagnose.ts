@@ -1,6 +1,6 @@
 import { getRouter } from "@luna/lib";
 
-import { becauseDebug, scan } from "./because";
+import { artistsState } from "./artistsPage";
 import { history, sessionStart } from "./history";
 import { lastPage } from "./navigation";
 import { sidebarRoot, sidebarState } from "./sidebar";
@@ -71,6 +71,7 @@ export const diagnose = () => {
 			hideStudio: storage.hideStudio,
 			hidePurchases: storage.hidePurchases,
 			renameProfiles: storage.renameProfiles,
+			compactArtists: storage.compactArtists,
 		})}`,
 		`shortcuts: ${storage.shortcuts.map((shortcut) => `${shortcut.enabled ? "on" : "off"} ${shortcut.label}${shortcut.follow ? " (follows)" : ""} → ${shortcut.path}`).join(" | ")}`,
 		`last track recorded: ${history.plays.at(-1) ? `${history.plays.at(-1)!.title} at ${new Date(history.plays.at(-1)!.at).toLocaleString()}` : "none"}, session started ${new Date(sessionStart).toLocaleString()}`,
@@ -81,15 +82,9 @@ export const diagnose = () => {
 		`renamed: ${sidebarState.renamed.join(" | ") || "nothing"}`,
 		`height: ${sidebarState.height}`,
 		"",
-		"## “Because you listened to” rows seen on Home",
-		...(storage.discovered.length > 0
-			? storage.discovered.map(
-					(page) =>
-						`${page.label || "(no title)"}${page.artist ? ` by ${page.artist}` : ""} [album ${page.albumId ?? "?"}, cover ${page.cover ? "yes" : "no"}, from ${page.src ?? "?"}] → ${page.path}${page.at ? ` (${new Date(page.at).toISOString().slice(0, 10)})` : ""}`,
-				)
-			: ["none yet (open Home once)"]),
-		`last refresh: ${scan.message || "none"}`,
-		...(becauseDebug.length > 0 ? ["rows read from their text:", ...becauseDebug.map((line) => `  ${line}`)] : []),
+		"## Your Favorite Artists page",
+		`status: ${artistsState.status}`,
+		...artistsState.layout,
 		"",
 		"## Sidebar",
 		...(root ? describeSidebar(root) : ["(sidebar not found)"]),
