@@ -1,12 +1,12 @@
 {
-  "name": "@damocles/middle-click-queue",
-  "description": "Clic du milieu sur un titre, dans n'importe quelle liste (album, playlist, recherche, favoris…), pour l'ajouter à la fin de la file d'attente.",
-  "homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/MiddleClickQueue",
-  "author": {
-    "name": "Damocles",
-    "url": "https://github.com/Damocles-fr",
-    "avatarUrl": "https://github.com/Damocles-fr.png"
-  },
-  "exports": "./src/index.ts",
-  "type": "module"
+	"name": "@damocles-fr/middle-click-queue",
+	"description": "Middle-click a track in any list (album, playlist, search, favorites…) to add it to the end of the play queue.",
+	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/MiddleClickQueue",
+	"author": {
+		"name": "Damocles-fr",
+		"url": "https://github.com/Damocles-fr",
+		"avatarUrl": "https://github.com/Damocles-fr.png"
+	},
+	"exports": "./src/index.ts",
+	"type": "module"
 }

@@ -16,7 +16,7 @@ export const Settings = () => {
     <LunaSettings>
       <LunaSwitchSetting
         title="Notification"
-        desc="Affiche « Ajouté à la file d'attente » si Tidal n'affiche pas déjà sa propre notification"
+        desc="Show “Added to queue” when TIDAL doesn't show its own notification"
         checked={notify}
         onChange={(_: React.ChangeEvent<HTMLInputElement>, checked?: boolean) =>
           setNotify((storage.notify = checked ?? false))

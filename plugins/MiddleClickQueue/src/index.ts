@@ -104,7 +104,7 @@ const addToEndOfQueue = async (row: HTMLElement) => {
   const id = findTrackId(row);
   if (id === undefined) {
     trace.warn(
-      "Impossible de trouver le titre de cette ligne, rien n'a été ajouté",
+      "Couldn't find which track this row is, nothing was added",
       row,
     );
     return;
@@ -126,10 +126,10 @@ const addToEndOfQueue = async (row: HTMLElement) => {
     const added = [...queueUids()].some((uid) => !before.has(uid));
     if (tidalShowedMessage) return;
     if (!added)
-      Messager.Warn("Ce titre n'a pas pu être ajouté à la file d'attente");
-    else if (storage.notify) Messager.Info("Ajouté à la file d'attente");
+      Messager.Warn("This track couldn't be added to the queue");
+    else if (storage.notify) Messager.Info("Added to queue");
   } catch (err) {
-    trace.err.withContext("ajout à la file d'attente")(err);
+    trace.err.withContext("adding a track to the queue")(err);
   }
 };
 

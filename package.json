@@ -1,8 +1,8 @@
 {
-	"name": "@damocles/luna-mods",
-	"description": "Mods TidaLuna de Damocles",
+	"name": "@damocles-fr/luna-mods",
+	"description": "TidaLuna plugins by Damocles-fr",
 	"author": {
-		"name": "Damocles",
+		"name": "Damocles-fr",
 		"url": "https://github.com/Damocles-fr",
 		"avatarUrl": "https://github.com/Damocles-fr.png"
 	},

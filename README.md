@@ -1,39 +1,39 @@
 # Luna-mods-test
 
-Mods [TidaLuna](https://github.com/Inrixia/TidaLuna) pour le client TIDAL sur Windows, par **Damocles**.
+[TidaLuna](https://github.com/Inrixia/TidaLuna) plugins for the TIDAL desktop client on Windows, by **Damocles-fr**.
 
-## Installation
+## Install
 
-Dans TIDAL : **Luna Settings > Plugin Store**, ajoute l'adresse du store, puis installe les plugins voulus.
+In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install the plugins you want.
 
-| Store | Adresse | Pour qui |
+| Store | URL | For |
 |---|---|---|
-| Stable | `https://github.com/Damocles-fr/Luna-mods-test/releases/download/latest/store.json` | Utilisation au quotidien (branche `main`) |
-| Dev | `https://github.com/Damocles-fr/Luna-mods-test/releases/download/dev/store.json` | Tests des nouveautés (branche `dev`) |
+| Stable | `https://github.com/Damocles-fr/Luna-mods-test/releases/download/latest/store.json` | Everyday use (`main` branch) |
+| Dev | `https://github.com/Damocles-fr/Luna-mods-test/releases/download/dev/store.json` | Testing new changes (`dev` branch) |
 
 ## Plugins
 
-| Plugin | Rôle | État |
+| Plugin | What it does | Status |
 |---|---|---|
-| [Clic milieu](plugins/MiddleClickQueue) (`@damocles/middle-click-queue`) | Clic du milieu sur un titre, dans n'importe quelle liste, pour l'ajouter à la fin de la file d'attente | En test |
-| Menu gauche (`@damocles/sidebar-plus`) | Historique, raccourcis, masquer Studio et Achats, renommer Profils | Prévu |
-| Now Playing (`@damocles/now-playing-tabs`) | Bio de l'artiste, file de lecture | Prévu |
-| Sortie audio (`@damocles/audio-switch`) | Bascule rapide de sortie audio et mode exclusif | Prévu |
-| Plein écran (`@damocles/fullscreen-button`) | Bouton plein écran total | Prévu |
+| [Middle Click Queue](plugins/MiddleClickQueue) (`@damocles-fr/middle-click-queue`) | Middle-click a track in any list to add it to the end of the play queue | Testing |
+| Sidebar Plus (`@damocles-fr/sidebar-plus`) | Play history, shortcuts, hide Studio and Purchases, rename Profiles | Planned |
+| Now Playing Tabs (`@damocles-fr/now-playing-tabs`) | Artist bio, current play queue | Planned |
+| Audio Switch (`@damocles-fr/audio-switch`) | Quick audio output switch with exclusive mode | Planned |
+| Fullscreen Button (`@damocles-fr/fullscreen-button`) | One-click true fullscreen | Planned |
 
-## Développement
+## Development
 
-Basé sur [luna-template](https://github.com/Inrixia/luna-template).
+Based on [luna-template](https://github.com/Inrixia/luna-template).
 
 ```sh
 pnpm install
-pnpm run watch   # compile et sert les plugins sur http://127.0.0.1:3000 (store DEV dans Luna)
-pnpm run build   # compile dans ./dist
+pnpm run watch   # build and serve the plugins on http://127.0.0.1:3000 (DEV store in Luna)
+pnpm run build   # build into ./dist
 ```
 
-Chaque envoi sur `dev` ou `main` publie automatiquement le store correspondant via GitHub Actions.
+Every push to `dev` or `main` publishes the matching store through GitHub Actions.
 
-## Remerciements
+## Credits
 
-- [Inrixia](https://github.com/Inrixia) pour TidaLuna et le modèle de plugins.
-- [visiuun](https://github.com/visiuun/tidaluna-plugins) : Clic milieu reprend l'approche de QuickQueue pour retrouver le titre d'une ligne et l'ajouter à la file.
+- [Inrixia](https://github.com/Inrixia) for TidaLuna and the plugin template.
+- [visiuun](https://github.com/visiuun/tidaluna-plugins): Middle Click Queue follows QuickQueue's approach to find a row's track and add it to the queue.
