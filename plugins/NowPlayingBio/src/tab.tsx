@@ -14,6 +14,9 @@ export const CREDITS_PANEL = `[data-test="now-playing-credits"]`;
 export const BIO_TEST = "toggle-bio";
 const PANEL_CLASS = "npb-panel";
 const HIDDEN_ATTR = "data-npb-hidden";
+/** Room above and below the biography and its scrollbar */
+const PANEL_TOP = 24;
+const PANEL_BOTTOM = 64;
 
 const credits = () => document.querySelector<HTMLButtonElement>(CREDITS);
 const creditsPanel = () => document.querySelector<HTMLElement>(CREDITS_PANEL);
@@ -118,7 +121,8 @@ const open = async (reason: string) => {
 		storage.bioOpen = true;
 		host = tabState.host = document.createElement("div");
 		host.className = PANEL_CLASS;
-		host.style.cssText = "height:100%;width:100%;min-height:0;";
+		// The margins are on the panel itself, so the scrollbar stops where the text does
+		host.style.cssText = `height:100%;width:100%;min-height:0;box-sizing:border-box;padding:${PANEL_TOP}px 0 ${PANEL_BOTTOM}px;`;
 		coverPanel(panel);
 		root = createRoot(host);
 		root.render(<BioPanel />);
@@ -198,11 +202,12 @@ const check = () => {
 	checkPending = true;
 	requestAnimationFrame(() => {
 		checkPending = false;
-		if (!tabState.active || !notShowing()) return;
+		// Bio out of the page (Now Playing redrawn for a new track, or closed): sync() puts it back or releases it
+		if (!tabState.active || !host?.isConnected || !notShowing()) return;
 		// Once more a moment later, so a panel still sliding in isn't taken for a missing one
 		clearTimeout(recheck);
 		recheck = setTimeout(() => {
-			const reason = tabState.active ? notShowing() : undefined;
+			const reason = tabState.active && host?.isConnected ? notShowing() : undefined;
 			if (reason) close(reason);
 		}, 500);
 	});

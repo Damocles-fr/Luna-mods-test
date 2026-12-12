@@ -73,7 +73,7 @@ export const BioPanel = () => {
 
 	return (
 		<div ref={scroller} className="npb-scroll" style={{ height: "100%", overflowY: "auto", overscrollBehavior: "contain" }}>
-			<div style={{ fontSize: TEXT_SIZE[storage.textSize] ?? 18, lineHeight: 1.6, color: "inherit", fontFamily: "inherit", padding: "32px 12px 140px 0" }}>
+			<div style={{ fontSize: TEXT_SIZE[storage.textSize] ?? 18, lineHeight: 1.6, color: "inherit", fontFamily: "inherit", padding: "16px 28px 8px 0" }}>
 				{artist === undefined ? (
 					<p style={muted}>Play a track to see its artist's biography.</p>
 				) : (
