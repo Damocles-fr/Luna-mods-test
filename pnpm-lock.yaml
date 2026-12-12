@@ -45,6 +45,8 @@ importers:
 
   plugins/MiddleClickQueue: {}
 
+  plugins/PopularityMeter: {}
+
   plugins/SidebarPlus: {}
 
 packages:
