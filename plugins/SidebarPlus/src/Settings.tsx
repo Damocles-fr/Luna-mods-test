@@ -15,7 +15,7 @@ import React from "react";
 import { copyToClipboard } from "../../../shared/clipboard";
 import { diagnose } from "./diagnose";
 import { lastPage, samePath, sectionKey, shortcutFor } from "./navigation";
-import { DEFAULT_SHORTCUTS, setShortcuts as saveShortcuts, settingsChanged, storage, type PageLink, type Shortcut } from "./storage";
+import { BECAUSE_SECTION, DEFAULT_SHORTCUTS, setShortcuts as saveShortcuts, settingsChanged, storage, type PageLink, type Shortcut } from "./storage";
 
 type SwitchKey = "history" | "hideStudio" | "hidePurchases" | "renameProfiles";
 
@@ -31,6 +31,8 @@ const candidates = (): PageLink[] => {
 	const list: PageLink[] = [];
 	const add = (page: PageLink | undefined) => {
 		if (page === undefined || page.path === "" || taken(page) || list.some((known) => samePath(known.path, page.path))) return;
+		// Each album's "Because you listened to" is on the plugin's page of them all
+		if (BECAUSE_SECTION.test(page.path)) return;
 		list.push(page);
 	};
 	const sections = [...DEFAULT_SHORTCUTS, ...storage.discovered].sort((a, b) => a.label.localeCompare(b.label));

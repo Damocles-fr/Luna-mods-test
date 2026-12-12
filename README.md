@@ -16,7 +16,7 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 | Plugin | What it does | Status |
 |---|---|---|
 | [Middle Click Queue](plugins/MiddleClickQueue) (`@damocles-fr/middle-click-queue`) | Middle-click a track to add it to the play queue, or an album cover to add the whole album (end of queue or play next) | Beta (0.5.0) |
-| [Sidebar Plus](plugins/SidebarPlus) (`@damocles-fr/sidebar-plus`) | Play history (this session or all), one-click shortcuts to My most listened, Related artists (of the track playing), Your favorite artists, Suggested new albums, and any page you add; hide Studio and Purchases, rename Profiles to Artists | Testing (dev store) |
+| [Sidebar Plus](plugins/SidebarPlus) (`@damocles-fr/sidebar-plus`) | Play history (this session or all), one-click shortcuts to Your favorite artists, My most listened, Suggested new albums, every Because you listened to on one page, Related artists (of the track playing), and any page you add; hide Studio and Purchases, rename Profiles to Artists | Testing (dev store) |
 | Now Playing Tabs (`@damocles-fr/now-playing-tabs`) | Artist bio, current play queue | Planned |
 | Audio Switch (`@damocles-fr/audio-switch`) | Quick audio output switch with exclusive mode | Planned |
 | Fullscreen Button (`@damocles-fr/fullscreen-button`) | One-click true fullscreen | Planned |

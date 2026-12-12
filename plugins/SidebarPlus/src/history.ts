@@ -25,8 +25,8 @@ const TICK_MS = 1_000;
 
 /** Newest last */
 let plays: Played[] = (await historyStore.get<Played[]>(HISTORY_KEY).catch(() => undefined)) ?? [];
-/** When TIDAL (or the plugin) started: plays since then are "this session" */
-export const sessionStart = Date.now();
+/** When TIDAL started (the window, not the plugin: updating or reloading the plugin keeps the session) */
+export const sessionStart = Math.round(performance.timeOrigin);
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -85,32 +85,40 @@ const toPlayed = (item: MediaItem): Played => {
 /**
  * A track counts once it has played a few seconds (`historyMinSeconds`, or half of a shorter track),
  * so skipped tracks and the paused track TIDAL restores at startup don't fill the history.
+ * Checked every second from TIDAL's player state: its "track changed" event can be skipped when tracks change quickly.
  */
 export const startHistory = (unloads: LunaUnloads) => {
-	let current: { item: MediaItem; startedAt: number; playedMs: number; counted: boolean } | undefined;
-	const begin = (item: MediaItem | undefined) => {
-		current = item === undefined ? undefined : { item, startedAt: Date.now(), playedMs: 0, counted: false };
-	};
-
-	MediaItem.onMediaTransition(unloads, begin);
-	// Whatever TIDAL had loaded before the plugin
-	MediaItem.fromPlaybackContext()
-		.then((item) => current === undefined && begin(item))
-		.catch(() => {});
+	let current: { id: redux.ItemId; kind: Played["kind"]; startedAt: number; playedMs: number; counted: boolean; lastTime: number } | undefined;
 
 	safeInterval(
 		unloads,
 		() => {
-			if (current === undefined || current.counted || !PlayState.playing) return;
+			const context = PlayState.playbackContext;
+			const id = context?.actualProductId;
+			if (id === undefined || id === null || id === "") return;
+			const time = Number(PlayState.playTime) || 0;
+			// Another track, or the same one started again (repeat, or played again from a list)
+			const restarted = current !== undefined && current.counted && time + 5 < current.lastTime && time < 5;
+			if (current === undefined || String(current.id) !== String(id) || restarted) {
+				current = { id, kind: context?.actualVideoQuality ? "video" : "track", startedAt: Date.now() - time * 1_000, playedMs: 0, counted: false, lastTime: time };
+			}
+			current.lastTime = time;
+			if (current.counted || !PlayState.playing) return;
 			current.playedMs += TICK_MS;
-			const duration = current.item.duration ?? Infinity;
+			const duration = Number(context?.actualDuration) || Infinity;
 			const neededMs = Math.min(storage.historyMinSeconds * 1_000, (duration * 1_000) / 2);
 			if (current.playedMs < neededMs) return;
 			current.counted = true;
-			plays.push({ ...toPlayed(current.item), at: current.startedAt });
-			if (plays.length > storage.historyLimit) plays = plays.slice(-storage.historyLimit);
-			changed();
-			save(unloads);
+			const { id: playedId, kind, startedAt } = current;
+			MediaItem.fromId(playedId, kind)
+				.then((item) => {
+					if (item === undefined) return;
+					plays.push({ ...toPlayed(item), at: startedAt });
+					if (plays.length > storage.historyLimit) plays = plays.slice(-storage.historyLimit);
+					changed();
+					save(unloads);
+				})
+				.catch(() => {});
 		},
 		TICK_MS,
 	);

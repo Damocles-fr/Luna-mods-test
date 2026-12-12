@@ -6,7 +6,7 @@ More from TIDAL's left sidebar: a play history, one-click access to pages TIDAL 
 
 A **History** entry opens the list of tracks you played.
 
-- **This session** (since TIDAL started) or **All**, grouped by day, newest first, with the time each track started.
+- **This session** (since TIDAL was opened; updating the plugin doesn't start a new one) or **All**, grouped by day, newest first, with the time each track started.
 - Double-click a track, or click its cover, to play it (the rest of the queue stays). Artist and album names open their pages.
 - **Filter** by title, artist or album. **Play all** plays the tracks shown (100 at most).
 - **Clear this session** / **Clear all**: each tab clears only its own plays (click twice to confirm).
@@ -20,10 +20,17 @@ Sidebar entries for pages that take several clicks to reach in TIDAL. Built in:
 
 | Shortcut | Opens |
 |---|---|
-| My most listened | TIDAL's "My Most Listened" mixes: this month, past months and all time |
-| Related artists | Artists related to **the track playing** |
 | Your favorite artists | TIDAL's Home section of your favorite artists |
+| My most listened | TIDAL's "My Most Listened" mixes: this month, past months and all time |
 | Suggested new albums | New albums picked for you |
+| Because you listened to | All of TIDAL's "Because you listened to…" suggestions on one page, a section per album you played (see below) |
+| Related artists | Artists related to **the track playing** |
+
+Shortcuts are sorted by kind, whatever order they're added in: what comes from your listening first (favorite artists, most listened), then what's made for you (mixes, radio), suggestions, pages about the track playing, and the rest.
+
+### Because you listened to
+
+TIDAL's Home shows a "Because you listened to *album*" row for a few albums you played, each with its own "View all" page. Sidebar Plus gathers them on one page: a section per album, with its suggested albums (click to open, middle-click to queue with [Middle Click Queue](../MiddleClickQueue)) and a "View all" link to TIDAL's full page. It reads TIDAL's Home each time it's opened, so it follows what TIDAL suggests now.
 
 ### Add your own pages
 
@@ -47,7 +54,7 @@ Pages seen so far (TIDAL shows each account its own sections, so yours may diffe
 | Personal radio stations | Home | Radio stations made from your listening |
 | Albums you'll enjoy | Home | Album recommendations |
 | User playlists you'll love | Home | Playlists made by other TIDAL users, picked for you |
-| Because you listened to… | Home | Suggestions based on one album you played (TIDAL changes that album now and then) |
+| Because you listened to… | Home | Suggestions based on one album you played: they're all on the built in **Because you listened to** page, so they aren't offered one by one |
 | Uploads for purchase | Home | Albums uploaded by artists and sold on TIDAL |
 | Recently played | Home | TIDAL's own "Recently played" shelf, which mixes in suggestions: **History** is the real list of what you played |
 
