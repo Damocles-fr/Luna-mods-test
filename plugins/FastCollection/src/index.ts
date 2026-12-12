@@ -1,0 +1,19 @@
+import { StyleTag } from "@luna/lib";
+import { Page } from "@luna/ui";
+import React from "react";
+
+import { CollectionPage, STYLES } from "./CollectionPage";
+import { watchFavorites } from "./favorites";
+import { PAGES, startNavigation } from "./navigation";
+import { unloads } from "./unloads";
+
+export { Settings } from "./Settings";
+export { errSignal, trace, unloads } from "./unloads";
+
+new StyleTag("FastCollection", unloads, STYLES);
+
+Page.register(PAGES.albums, unloads, React.createElement(CollectionPage, { kind: "albums" }));
+Page.register(PAGES.artists, unloads, React.createElement(CollectionPage, { kind: "artists" }));
+
+watchFavorites(unloads);
+startNavigation(unloads);
