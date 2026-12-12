@@ -38,6 +38,9 @@ const updatedYear = (date?: string) => {
 	return Number.isFinite(year) ? ` · updated in ${year}` : "";
 };
 
+/** The picture's size from the settings, kept between 32 and 320 pixels */
+const pictureSize = () => Math.min(320, Math.max(32, Math.round(Number(storage.pictureSize) || 112)));
+
 const muted: React.CSSProperties = { opacity: 0.6, fontSize: "0.85em" };
 
 /** The biography of the track playing's artist, where TIDAL shows its credits or lyrics */
@@ -65,7 +68,7 @@ export const BioPanel = () => {
 		if (selected === undefined) return;
 		let live = true;
 		artistBio(selected).then((result) => live && setBio(result));
-		if (storage.showPicture) artistPicture(selected).then((url) => live && setPicture(url));
+		if (storage.showPicture) artistPicture(selected, pictureSize()).then((url) => live && setPicture(url));
 		return () => void (live = false);
 	}, [selected]);
 
@@ -93,9 +96,9 @@ export const BioPanel = () => {
 								))}
 							</div>
 						)}
-						<div style={{ display: "flex", alignItems: "center", gap: 20, marginBottom: 24 }}>
+						<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 20, marginBottom: 24 }}>
 							{storage.showPicture && picture && (
-								<img src={picture} alt="" onError={() => setPicture(undefined)} style={{ width: 112, height: 112, borderRadius: "50%", objectFit: "cover", flex: "none" }} />
+								<img src={picture} alt="" onError={() => setPicture(undefined)} style={{ width: pictureSize(), height: pictureSize(), borderRadius: "50%", objectFit: "cover", flex: "none" }} />
 							)}
 							<PageLink path={`/artist/${artist.id}`} style={{ fontSize: "1.5em", lineHeight: 1.2, fontWeight: 700 }}>
 								{artist.name}

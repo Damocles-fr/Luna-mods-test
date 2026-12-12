@@ -92,9 +92,11 @@ export const artistBio = (artistId: string) => {
 	return bio;
 };
 
-/** The artist's picture, small enough for the panel's header */
-export const artistPicture = async (artistId: string) => {
+/** The artist's picture, in the smallest size TIDAL has that stays sharp at `size` pixels on this screen */
+export const artistPicture = async (artistId: string, size: number) => {
 	const artist = await TidalApi.fetch<Artist>(`https://desktop.tidal.com/v1/artists/${artistId}?${TidalApi.queryArgs()}`).catch(() => undefined);
 	if (!artist?.picture) return undefined;
-	return `https://resources.tidal.com/images/${artist.picture.split("-").join("/")}/320x320.jpg`;
+	const needed = size * (window.devicePixelRatio || 1);
+	const res = [160, 320, 480, 750].find((candidate) => candidate >= needed) ?? 750;
+	return `https://resources.tidal.com/images/${artist.picture.split("-").join("/")}/${res}x${res}.jpg`;
 };

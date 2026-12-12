@@ -1,5 +1,5 @@
 import { Messager } from "@luna/core";
-import { LunaButtonSetting, LunaSelectItem, LunaSelectSetting, LunaSettings, LunaSwitchSetting } from "@luna/ui";
+import { LunaButtonSetting, LunaNumberSetting, LunaSelectItem, LunaSelectSetting, LunaSettings, LunaSwitchSetting } from "@luna/ui";
 import React from "react";
 
 import { copyToClipboard } from "../../../shared/clipboard";
@@ -31,6 +31,17 @@ export const Settings = () => {
 					checked={storage.showPicture}
 					onChange={(_: React.ChangeEvent<HTMLInputElement>, checked?: boolean) => {
 						storage.showPicture = checked ?? false;
+						refresh();
+					}}
+				/>
+				<LunaNumberSetting
+					title="Artist picture size"
+					desc="In pixels, from 32 to 320 (applies the next time Bio opens)"
+					min={32}
+					max={320}
+					value={storage.pictureSize}
+					onNumber={(size: number) => {
+						storage.pictureSize = Math.min(320, Math.max(32, Math.round(size)));
 						refresh();
 					}}
 				/>
