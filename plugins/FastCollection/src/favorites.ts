@@ -132,6 +132,8 @@ type Store<T> = {
 	listeners: Set<() => void>;
 	running?: Promise<void>;
 	stale: boolean;
+	/** TIDAL's count of favorites when the list was last loaded: TIDAL can count some the API doesn't send (unavailable ones) */
+	countAtLoad?: number;
 };
 
 const stores: { albums: Store<Album>; artists: Store<Artist> } = {
@@ -213,12 +215,16 @@ const loadAll = async (kind: Kind) => {
 	await Promise.all(Array.from({ length: Math.min(PARALLEL, offsets.length) }, worker));
 
 	const all = items();
+	const received = pages.reduce((sum, page) => sum + (page?.length ?? 0), 0);
 	// The same item twice when a favorite was added while loading
 	const unique = [...new Map(all.map((item) => [item.id, item])).values()];
 	const at = Date.now();
 	setState(store, { items: unique, total: unique.length, at, loading: false });
 	store.stale = false;
-	log(`${kind}: ${unique.length} loaded in ${Math.round(performance.now() - started)} ms (${offsets.length + 1} pages of ${pageSize})`);
+	store.countAtLoad = tidalFavoriteCount(kind);
+	log(
+		`${kind}: ${unique.length} loaded in ${Math.round(performance.now() - started)} ms (${offsets.length + 1} pages of ${pageSize}, TIDAL said ${total}, sent ${received}, TIDAL's store counts ${store.countAtLoad ?? "?"})`,
+	);
 	cache.set(kind, { at, items: unique }).catch((err: Error) => log(`${kind}: couldn't save the list (${err.message})`));
 };
 
@@ -229,7 +235,8 @@ export const ensure = async (kind: Kind, force = false) => {
 	await restore(kind);
 	const { at, items } = store.state;
 	const count = tidalFavoriteCount(kind);
-	const countChanged = count !== undefined && count > 0 && count !== items.length;
+	// A favorite added or removed elsewhere changes TIDAL's count (it may differ from the list's for good: unavailable items)
+	const countChanged = count !== undefined && count > 0 && count !== (store.countAtLoad ?? items.length);
 	// The list saved last session is shown meanwhile, and replaced once loaded
 	if (!force && !store.stale && at !== undefined && Date.now() - at < STALE_MS && !countChanged) return;
 	store.running = loadAll(kind)
