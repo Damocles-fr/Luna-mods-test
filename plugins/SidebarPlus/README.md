@@ -51,9 +51,9 @@ Sidebar entries for TIDAL pages. Their names are written the way TIDAL writes it
 
 ### Your listening
 
+- **Recently Played**: TIDAL's Recently played shelf. It mixes in suggestions: **History** is the real list.
 - ★ **Your Favorite Artists**: the artists you play the most.
 - ★ **My Most Listened**: your My Most Listened mixes for this month, past months and all time.
-- **Recently Played**: TIDAL's Recently played shelf. It mixes in suggestions: **History** is the real list.
 - **Your Forgotten Favorites**: music you loved and haven't played in a while.
 
 ### Suggestions
