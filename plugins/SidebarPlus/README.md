@@ -75,7 +75,7 @@ A page of the plugin, for the artist of the track playing (its first artist):
 
 - **Albums**, then **EPs & Singles**, newest first, with cover, year, kind and number of tracks.
 - Click a release to open it. The artist's name, at the top, opens the artist's page.
-- It shows the artist playing each time it's opened; the small **↻** next to the name updates it while it's open.
+- It shows the artist playing each time it's opened; the small refresh icon next to the name updates it while it's open.
 
 ### Playlists & mixes
 

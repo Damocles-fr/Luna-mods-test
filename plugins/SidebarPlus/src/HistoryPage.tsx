@@ -198,7 +198,7 @@ export const HistoryPage = () => {
 };
 
 export const HISTORY_STYLES = `
-.sp-page { padding: 20px 40px 160px; color: #fff; }
+.sp-page { padding: 0 40px 160px; color: #fff; }
 .sp-header h1 { font-size: 40px; line-height: 1.15; font-weight: 700; margin: 0 0 6px; }
 .sp-meta { opacity: .6; font-size: 14px; }
 .sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px 0 12px; }

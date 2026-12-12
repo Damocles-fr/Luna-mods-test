@@ -129,7 +129,9 @@ export const DiscographyPage = () => {
 						"Artist Discography"
 					)}
 					<button className="sp-disc-refresh" onClick={() => void refresh(true)} title="Show the artist playing now" aria-label="Show the artist playing now">
-						↻
+						<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+							<path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+						</svg>
 					</button>
 				</h1>
 			</header>
@@ -149,7 +151,8 @@ export const DiscographyPage = () => {
 export const DISCOGRAPHY_STYLES = `
 .sp-disc-loading { opacity: .5; }
 .sp-disc-head { display: flex; align-items: center; gap: 10px; }
-.sp-disc-refresh { border: 0; background: transparent; color: inherit; opacity: .45; cursor: pointer; font-size: 20px; line-height: 1; padding: 4px 6px; border-radius: 50%; }
+.sp-disc-refresh { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border: 0; padding: 0; background: transparent; color: inherit; opacity: .45; cursor: pointer; border-radius: 50%; }
+.sp-disc-refresh svg { display: block; }
 .sp-disc-refresh:hover { opacity: 1; background: rgba(255,255,255,.1); }
 .sp-disc-section h2 { font-size: 22px; font-weight: 700; margin: 18px 0 12px; }
 .sp-disc-count { font-size: 15px; font-weight: 500; opacity: .5; margin-left: 6px; }
