@@ -3,7 +3,7 @@ import React from "react";
 import { onArtistsChange, playingArtists, refreshArtists, type PlayingArtist } from "./artists";
 import { artistBio, artistPicture, type BioResult, type Piece } from "./bio";
 import { navigate } from "./navigation";
-import { storage } from "./storage";
+import { PICTURE_SIZES, storage } from "./storage";
 
 const TEXT_SIZE = { small: 14, normal: 16, large: 18, xlarge: 21 };
 
@@ -38,8 +38,8 @@ const updatedYear = (date?: string) => {
 	return Number.isFinite(year) ? ` · updated in ${year}` : "";
 };
 
-/** The picture's size from the settings, kept between 32 and 320 pixels */
-const pictureSize = () => Math.min(320, Math.max(32, Math.round(Number(storage.pictureSize) || 112)));
+/** The picture's size from the settings, in pixels */
+const pictureSize = () => PICTURE_SIZES[storage.pictureSizeName] ?? PICTURE_SIZES.small;
 
 const muted: React.CSSProperties = { opacity: 0.6, fontSize: "0.85em" };
 

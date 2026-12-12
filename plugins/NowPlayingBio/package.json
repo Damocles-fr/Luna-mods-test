@@ -1,6 +1,6 @@
 {
 	"name": "@damocles-fr/now-playing-bio",
-	"version": "0.1.6-dev",
+	"version": "0.1.7-dev",
 	"description": "[Dev] A Bio button in Now Playing, next to Credits: the artist's biography where the lyrics or credits show, with clickable artists and albums.",
 	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/dev/plugins/NowPlayingBio",
 	"author": {

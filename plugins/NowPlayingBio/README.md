@@ -21,7 +21,7 @@ In **Luna Settings > Plugins > Now Playing Bio**:
 
 - **Text size**: small, normal, large (default) or extra large.
 - **Artist picture**: show or hide the artist's picture next to their name.
-- **Artist picture size**: from 32 to 320 pixels (112 by default).
+- **Artist picture size**: small (default), medium, large or extra large.
 - **Remember Bio**: turn off if you don't want Now Playing to open on Bio again.
 
 If TIDAL or a lyrics plugin opens Now Playing on Lyrics by itself, Bio steps aside and its button is released.
