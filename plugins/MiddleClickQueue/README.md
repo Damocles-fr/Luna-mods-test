@@ -14,7 +14,6 @@ In **Luna Settings > Plugins > Middle Click Queue**:
 
 - **Add to**: end of the queue (default), or right after the current track.
 - **Notification**: show "Added to queue" when TIDAL doesn't show its own.
-- **Diagnostic mode** (off by default): each middle click copies a report of what's under the mouse to the clipboard. Turn it on and share the report if a place in TIDAL doesn't react, then turn it off again.
 
 ## Credits
 

@@ -1,7 +1,6 @@
 import { Messager, Tracer, type LunaUnload } from "@luna/core";
 import { Album, MediaItem, redux } from "@luna/lib";
 
-import { diagnose } from "./diagnose";
 import { findTarget, type Target } from "./find";
 import { storage } from "./Settings";
 
@@ -82,19 +81,6 @@ const addToQueue = async (target: Target) => {
 	}
 };
 
-const copyToClipboard = async (text: string) => {
-	try {
-		await navigator.clipboard.writeText(text);
-	} catch {
-		const textArea = document.createElement("textarea");
-		textArea.value = text;
-		document.body.append(textArea);
-		textArea.select();
-		document.execCommand("copy");
-		textArea.remove();
-	}
-};
-
 /**
  * The press decides, the release acts. TIDAL's rows and cards handle the press themselves (selection, drag, navigation),
  * which can keep the browser's auxclick from ever firing, so the press is taken before TIDAL sees it and the release adds.
@@ -114,9 +100,6 @@ const stop = (event: MouseEvent) => {
 const onPointerDown = (event: PointerEvent) => {
 	if (!isMiddle(event) || !(event.target instanceof Element)) return;
 	const target = findTarget(event.target);
-	if (storage.diagnostic) {
-		copyToClipboard(diagnose(event.target, target)).then(() => Messager.Info("Middle Click Queue: diagnostic copied to the clipboard"));
-	}
 	pressed = target;
 	if (target === undefined) return;
 	swallowUntil = Date.now() + SWALLOW_MS;

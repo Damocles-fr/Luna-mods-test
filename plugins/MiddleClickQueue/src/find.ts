@@ -7,13 +7,13 @@ export type Target = {
 };
 
 // How far up from the clicked element to look: far enough to leave the cell or image inside a row or card, not so far as to reach the page
-export const MAX_ELEMENT_DEPTH = 15;
+const MAX_ELEMENT_DEPTH = 15;
 // Components between two DOM elements (wrappers, providers...) can be many
 const MAX_COMPONENT_DEPTH = 40;
 
 const isId = (value: unknown): value is redux.ItemId => typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value));
 
-export const getReactFiber = (element: Element): any => {
+const getReactFiber = (element: Element): any => {
 	const key = Object.keys(element).find((name) => name.startsWith("__reactFiber$") || name.startsWith("__reactInternalInstance$"));
 	return key === undefined ? undefined : (element as any)[key];
 };
@@ -91,7 +91,7 @@ const albumIdFromProps = (props: any): redux.ItemId | undefined =>
 	(ALBUM_TYPES.has(String(props.itemType ?? props.contentType).toLowerCase()) && isId(props.itemId) ? props.itemId : undefined);
 
 /** The React fibers that rendered `element` (its own fiber up to the next DOM element) */
-export function* componentFibers(element: Element) {
+function* componentFibers(element: Element) {
 	let fiber = getReactFiber(element);
 	for (let depth = 0; fiber && depth < MAX_COMPONENT_DEPTH; depth++) {
 		yield fiber;
