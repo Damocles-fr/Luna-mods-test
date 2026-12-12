@@ -1,0 +1,34 @@
+import { Tracer, type LunaUnload } from "@luna/core";
+import { StyleTag } from "@luna/lib";
+import { Page } from "@luna/ui";
+import React from "react";
+
+import { startHistory } from "./history";
+import { HISTORY_STYLES, HistoryPage } from "./HistoryPage";
+import { watchPages } from "./navigation";
+import { startSidebar, type Entry } from "./sidebar";
+import { storage } from "./storage";
+
+export { Settings } from "./Settings";
+
+export const { trace, errSignal } = Tracer("[SidebarPlus]");
+export const unloads = new Set<LunaUnload>();
+
+new StyleTag("SidebarPlus-history", unloads, HISTORY_STYLES);
+
+startHistory(unloads);
+watchPages(unloads);
+
+const HISTORY_PAGE = "SidebarPlusHistory";
+const historyPage = Page.register(HISTORY_PAGE, unloads, React.createElement(HistoryPage));
+
+const entries = (): Entry[] => [
+	...(storage.history
+		? [{ key: "history", label: "History", icon: "history", onClick: () => historyPage.open(), isActive: () => location.search === `?${HISTORY_PAGE}` } as Entry]
+		: []),
+	...storage.shortcuts
+		.filter((shortcut) => shortcut.enabled)
+		.map((shortcut): Entry => ({ key: shortcut.id, label: shortcut.label, icon: shortcut.icon, path: shortcut.path })),
+];
+
+startSidebar(unloads, entries);

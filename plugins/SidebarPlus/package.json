@@ -1,0 +1,13 @@
+{
+	"name": "@damocles-fr/sidebar-plus",
+	"version": "0.1.0-dev",
+	"description": "[Dev] More from TIDAL's left sidebar: a play history page, shortcuts to hard-to-reach pages (Recently played, My most listened, any page you pin), hide Studio and Purchases, rename Profiles to Artists. Each one can be turned off.",
+	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/SidebarPlus",
+	"author": {
+		"name": "Damocles-fr",
+		"url": "https://github.com/Damocles-fr",
+		"avatarUrl": "https://github.com/Damocles-fr.png"
+	},
+	"exports": "./src/index.ts",
+	"type": "module"
+}
