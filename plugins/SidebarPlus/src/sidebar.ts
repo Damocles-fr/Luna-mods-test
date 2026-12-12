@@ -18,6 +18,14 @@ export type Entry = {
 const ENTRY_ATTR = "data-sidebar-plus";
 const HIDDEN_ATTR = "data-sidebar-plus-hidden";
 const RENAMED_ATTR = "data-sidebar-plus-original";
+const SCROLL_ATTR = "data-sidebar-plus-scroll";
+// Room always left to the playlists list under the rows, in pixels
+const PLAYLISTS_MIN_HEIGHT = 180;
+const MIN_VISIBLE_ROWS = 3;
+const SCROLL_STYLE = `
+[${SCROLL_ATTR}] { overflow-y: auto !important; overflow-x: hidden !important; flex-shrink: 0 !important; scrollbar-width: none; overscroll-behavior: contain; }
+[${SCROLL_ATTR}]::-webkit-scrollbar { display: none; }
+`;
 
 // TIDAL's sidebar: the wrapper (2.4x), or its <aside id="sidebar">
 const SIDEBARS = [`[data-test="main-layout-sidebar-wrapper"]`, `aside#sidebar`];
@@ -39,6 +47,7 @@ export const sidebarState = {
 	container: "none",
 	hidden: [] as string[],
 	renamed: [] as string[],
+	height: "not measured",
 };
 
 const describe = (element: Element) =>
@@ -119,6 +128,7 @@ const isEntryActive = (entry: Entry) => entry.isActive?.() ?? (entry.path !== un
 
 export const startSidebar = (unloads: LunaUnloads, getEntries: () => Entry[]) => {
 	const hideStyle = new StyleTag("SidebarPlus-hide", unloads);
+	new StyleTag("SidebarPlus-scroll", unloads, SCROLL_STYLE);
 	const rows = new Map<string, { row: HTMLElement; signature: string }>();
 	// TIDAL rows we took the highlight from while one of ours is the page shown
 	const unhighlighted = new Set<HTMLElement>();
@@ -204,6 +214,37 @@ export const startSidebar = (unloads: LunaUnloads, getEntries: () => Entry[]) =>
 		}
 	};
 
+	/**
+	 * Many rows push the Collection and the playlists off the screen: the rows' block then scrolls (without a scrollbar),
+	 * as tall as it can while the rest of the sidebar stays visible.
+	 */
+	const fitHeight = (root: HTMLElement) => {
+		const container = [...rows.values()].find(({ row }) => row.isConnected)?.row.parentElement;
+		for (const element of document.querySelectorAll<HTMLElement>(`[${SCROLL_ATTR}]`)) {
+			if (element === container) continue;
+			element.removeAttribute(SCROLL_ATTR);
+			element.style.removeProperty("max-height");
+		}
+		if (!container) return;
+		const sidebar = container.closest<HTMLElement>("aside") ?? root;
+		const library = root.querySelector<HTMLElement>(LIBRARY_LIST);
+		const box = container.getBoundingClientRect();
+		const bottom = Math.min(sidebar.getBoundingClientRect().bottom, window.innerHeight);
+		// Collection and the rest, between our block and the playlists: they move up with it, their height stays
+		const between = library ? Math.max(0, library.getBoundingClientRect().top - box.bottom) : 0;
+		const rowHeight = rows.values().next().value?.row.offsetHeight || 40;
+		const room = Math.max(MIN_VISIBLE_ROWS * rowHeight, Math.floor(bottom - box.top - between - (library ? PLAYLISTS_MIN_HEIGHT : 0)));
+		const needed = container.scrollHeight;
+		if (needed > room + 1) {
+			container.setAttribute(SCROLL_ATTR, "");
+			container.style.maxHeight = `${room}px`;
+		} else if (container.hasAttribute(SCROLL_ATTR)) {
+			container.removeAttribute(SCROLL_ATTR);
+			container.style.removeProperty("max-height");
+		}
+		sidebarState.height = `rows block ${needed}px, room ${room}px (window ${window.innerHeight}px, sidebar bottom ${Math.round(bottom)}px, top ${Math.round(box.top)}px, Collection ${Math.round(between)}px, playlists ${library ? `${library.offsetHeight}px` : "not found"}), ${container.hasAttribute(SCROLL_ATTR) ? "scrolls" : "fits"}`;
+	};
+
 	const highlight = (root: HTMLElement) => {
 		const selected = learnSelectedClass(root);
 		const entries = getEntries();
@@ -236,6 +277,7 @@ export const startSidebar = (unloads: LunaUnloads, getEntries: () => Entry[]) =>
 		hideAndRename(root);
 		placeRows(root);
 		highlight(root);
+		fitHeight(root);
 	};
 
 	// Many rows can be added at once: one sync per frame
@@ -259,6 +301,8 @@ export const startSidebar = (unloads: LunaUnloads, getEntries: () => Entry[]) =>
 	);
 	observe(unloads, SIDEBARS.flatMap((sidebar) => [sidebar, `${sidebar} a`, `${sidebar} button`]).join(", "), queueSync);
 	redux.intercept("router/NAVIGATED", unloads, queueSync);
+	window.addEventListener("resize", queueSync);
+	unloads.add(() => window.removeEventListener("resize", queueSync));
 	// TIDAL redraws the sidebar now and then (narrowed, resized, signed in...)
 	safeInterval(unloads, sync, 1_500);
 
@@ -267,6 +311,10 @@ export const startSidebar = (unloads: LunaUnloads, getEntries: () => Entry[]) =>
 		rows.clear();
 		for (const row of unhighlighted) if (row.isConnected && selectedClass && showsCurrentPage(row)) row.classList.add(selectedClass);
 		for (const element of document.querySelectorAll(`[${HIDDEN_ATTR}]`)) element.removeAttribute(HIDDEN_ATTR);
+		for (const element of document.querySelectorAll<HTMLElement>(`[${SCROLL_ATTR}]`)) {
+			element.removeAttribute(SCROLL_ATTR);
+			element.style.removeProperty("max-height");
+		}
 		for (const label of document.querySelectorAll<HTMLElement>(`[${RENAMED_ATTR}]`)) {
 			label.textContent = label.getAttribute(RENAMED_ATTR);
 			label.removeAttribute(RENAMED_ATTR);

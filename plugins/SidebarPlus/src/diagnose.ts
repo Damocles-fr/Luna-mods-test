@@ -1,5 +1,6 @@
 import { getRouter } from "@luna/lib";
 
+import { becauseDebug, scan } from "./because";
 import { history, sessionStart } from "./history";
 import { lastPage } from "./navigation";
 import { sidebarRoot, sidebarState } from "./sidebar";
@@ -78,9 +79,17 @@ export const diagnose = () => {
 		`rows added in: ${sidebarState.container}`,
 		`hidden: ${sidebarState.hidden.join(" | ") || "nothing"}`,
 		`renamed: ${sidebarState.renamed.join(" | ") || "nothing"}`,
+		`height: ${sidebarState.height}`,
 		"",
 		"## “Because you listened to” rows seen on Home",
-		...(storage.discovered.length > 0 ? storage.discovered.map((page) => `${page.label} → ${page.path}${page.at ? ` (${new Date(page.at).toISOString().slice(0, 10)})` : ""}`) : ["none yet (open Home once)"]),
+		...(storage.discovered.length > 0
+			? storage.discovered.map(
+					(page) =>
+						`${page.label || "(no title)"}${page.artist ? ` by ${page.artist}` : ""} [album ${page.albumId ?? "?"}, cover ${page.cover ? "yes" : "no"}, from ${page.src ?? "?"}] → ${page.path}${page.at ? ` (${new Date(page.at).toISOString().slice(0, 10)})` : ""}`,
+				)
+			: ["none yet (open Home once)"]),
+		`last refresh: ${scan.message || "none"}`,
+		...(becauseDebug.length > 0 ? ["rows read from their text:", ...becauseDebug.map((line) => `  ${line}`)] : []),
 		"",
 		"## Sidebar",
 		...(root ? describeSidebar(root) : ["(sidebar not found)"]),
