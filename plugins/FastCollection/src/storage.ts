@@ -2,8 +2,8 @@ import { ReactiveStore } from "@luna/core";
 
 export type Kind = "albums" | "artists";
 
-export type AlbumSortBy = "added" | "title" | "artist" | "released" | "popularity" | "length" | "tracks" | "quality" | "random";
-export type ArtistSortBy = "added" | "name" | "popularity" | "albums" | "random";
+export type AlbumSortBy = "added" | "title" | "artist" | "released" | "popularity" | "length" | "tracks" | "quality" | "label" | "random";
+export type ArtistSortBy = "added" | "name" | "popularity" | "albums" | "latest" | "random";
 export type Sort<T extends string> = { by: T; desc: boolean };
 
 export const storage = await ReactiveStore.getPluginStorage("FastCollection", {

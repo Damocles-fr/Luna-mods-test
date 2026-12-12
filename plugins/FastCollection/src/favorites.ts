@@ -22,6 +22,8 @@ export type Album = {
 	popularity?: number;
 	/** Tags like HIRES_LOSSLESS, DOLBY_ATMOS */
 	tags?: string[];
+	/** Record label, from the album's copyright line */
+	label?: string;
 	/** When it was added to the favorites (ms) */
 	added: number;
 };
@@ -31,6 +33,8 @@ export type Artist = {
 	name: string;
 	picture?: string;
 	popularity?: number;
+	/** What TIDAL credits them as: Artist, Songwriter, Producer… */
+	roles?: string[];
 	added: number;
 };
 
@@ -97,6 +101,20 @@ const addedAt = (created: unknown) => {
 	return Number.isFinite(at) ? at : 0;
 };
 
+/** "℗ 2019 Republic Records, a division of UMG Recordings, Inc." reads "Republic Records" */
+export const labelOf = (copyright: unknown) => {
+	if (typeof copyright !== "string") return undefined;
+	let text = copyright.replace(/\s+/g, " ").trim();
+	const licensed = text.match(/under (?:exclusive )?licen[cs]e to (.+)$/i);
+	if (licensed) text = licensed[1];
+	for (let step = 0; step < 4; step++) text = text.replace(/^(?:[℗©]|\((?:p|c)\)|(?:p|c)(?=\s*\d)|\d{4}(?:\s*[-–,]\s*\d{4})?|[,.;:/-])\s*/i, "");
+	text = text
+		.split(/,\s|\s\/\s|;\s|\.\s| under | distributed by | marketed by | for the /i)[0]
+		.replace(/[.,;]+$/, "")
+		.trim();
+	return text.length >= 2 && text.length <= 60 ? text : undefined;
+};
+
 const toAlbum = ({ created, item }: { created?: string; item?: any }): Album | undefined => {
 	if (!item || item.id === undefined) return undefined;
 	return {
@@ -112,6 +130,7 @@ const toAlbum = ({ created, item }: { created?: string; item?: any }): Album | u
 		type: item.type || undefined,
 		popularity: item.popularity,
 		tags: Array.isArray(item.mediaMetadata?.tags) ? item.mediaMetadata.tags.map(String) : undefined,
+		label: labelOf(item.copyright),
 		added: addedAt(created),
 	};
 };
@@ -123,6 +142,9 @@ const toArtist = ({ created, item }: { created?: string; item?: any }): Artist |
 		name: String(item.name ?? ""),
 		picture: item.picture || undefined,
 		popularity: item.popularity,
+		roles: Array.isArray(item.artistRoles)
+			? [...new Set<string>(item.artistRoles.map((role: any) => String(role?.category ?? "")).filter(Boolean))]
+			: undefined,
 		added: addedAt(created),
 	};
 };
