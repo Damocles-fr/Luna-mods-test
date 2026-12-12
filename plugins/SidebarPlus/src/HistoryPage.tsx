@@ -127,10 +127,26 @@ export const HistoryPage = () => {
 				</div>
 				<div className="sp-actions">
 					<div className="sp-tabs" role="tablist">
-						<button role="tab" aria-selected={scope === "session"} className={scope === "session" ? "sp-tab sp-on" : "sp-tab"} onClick={() => setScope("session")}>
+						<button
+							role="tab"
+							aria-selected={scope === "session"}
+							className={scope === "session" ? "sp-tab sp-on" : "sp-tab"}
+							onClick={() => {
+								setScope("session");
+								setConfirmClear(false);
+							}}
+						>
 							This session
 						</button>
-						<button role="tab" aria-selected={scope === "all"} className={scope === "all" ? "sp-tab sp-on" : "sp-tab"} onClick={() => setScope("all")}>
+						<button
+							role="tab"
+							aria-selected={scope === "all"}
+							className={scope === "all" ? "sp-tab sp-on" : "sp-tab"}
+							onClick={() => {
+								setScope("all");
+								setConfirmClear(false);
+							}}
+						>
 							All
 						</button>
 					</div>
@@ -140,15 +156,16 @@ export const HistoryPage = () => {
 					</button>
 					<button
 						className="sp-btn"
-						disabled={plays.length === 0}
+						disabled={scope === "all" ? plays.length === 0 : sessionCount === 0}
 						onClick={() => {
 							if (!confirmClear) return setConfirmClear(true);
 							setConfirmClear(false);
-							clearHistory();
+							clearHistory(scope);
 						}}
 						onBlur={() => setConfirmClear(false)}
+						title={scope === "all" ? "Clears every play" : "Clears this session's plays, earlier ones stay in All"}
 					>
-						{confirmClear ? "Click again to clear everything" : "Clear history"}
+						{confirmClear ? (scope === "all" ? "Click again to clear all plays" : "Click again to clear this session") : scope === "all" ? "Clear all" : "Clear this session"}
 					</button>
 				</div>
 			</header>

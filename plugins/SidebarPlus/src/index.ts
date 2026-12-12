@@ -5,7 +5,7 @@ import React from "react";
 
 import { startHistory } from "./history";
 import { HISTORY_STYLES, HistoryPage } from "./HistoryPage";
-import { watchPages } from "./navigation";
+import { followedPath, navigate, watchPages } from "./navigation";
 import { startSidebar, type Entry } from "./sidebar";
 import { storage } from "./storage";
 
@@ -28,7 +28,19 @@ const entries = (): Entry[] => [
 		: []),
 	...storage.shortcuts
 		.filter((shortcut) => shortcut.enabled)
-		.map((shortcut): Entry => ({ key: shortcut.id, label: shortcut.label, icon: shortcut.icon, path: shortcut.path })),
+		.map(
+			(shortcut): Entry => ({
+				key: shortcut.id,
+				label: shortcut.label,
+				icon: shortcut.icon,
+				path: shortcut.path,
+				// Related Artists, More Albums by...: of the track playing
+				...(shortcut.follow && {
+					onClick: async () => navigate(await followedPath(shortcut.path)),
+					isActive: () => location.pathname === new URL(shortcut.path, location.origin).pathname,
+				}),
+			}),
+		),
 ];
 
 startSidebar(unloads, entries);

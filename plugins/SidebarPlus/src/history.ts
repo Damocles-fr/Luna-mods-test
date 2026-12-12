@@ -53,8 +53,9 @@ const save = (unloads: LunaUnloads) => {
 	saveTimer = safeTimeout(unloads, () => historyStore.set(HISTORY_KEY, plays), SAVE_DELAY_MS);
 };
 
-export const clearHistory = async () => {
-	plays = [];
+/** Clears this session's plays, or all of them */
+export const clearHistory = async (scope: "session" | "all") => {
+	plays = scope === "all" ? [] : plays.filter((played) => played.at < sessionStart);
 	await historyStore.set(HISTORY_KEY, plays);
 	changed();
 };

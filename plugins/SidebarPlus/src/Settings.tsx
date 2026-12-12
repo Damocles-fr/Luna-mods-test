@@ -14,8 +14,8 @@ import React from "react";
 
 import { copyToClipboard } from "../../../shared/clipboard";
 import { diagnose } from "./diagnose";
-import { lastPage, samePath } from "./navigation";
-import { DEFAULT_SHORTCUTS, settingsChanged, storage, type PageLink, type Shortcut } from "./storage";
+import { lastPage, samePath, sectionKey, shortcutFor } from "./navigation";
+import { DEFAULT_SHORTCUTS, setShortcuts as saveShortcuts, settingsChanged, storage, type PageLink, type Shortcut } from "./storage";
 
 type SwitchKey = "history" | "hideStudio" | "hidePurchases" | "renameProfiles";
 
@@ -24,18 +24,18 @@ const useRefresh = () => {
 	return refresh;
 };
 
-/** Pages that can be added: the last page visited, Home's "View all" pages, and the built in ones that were removed */
+/** Pages that can be added: the last page visited, then the built in ones that were removed and the sections' pages, by name */
 const candidates = (): PageLink[] => {
+	const taken = (page: PageLink) =>
+		storage.shortcuts.some((shortcut) => samePath(shortcut.path, page.path) || (shortcut.follow && shortcut.source === sectionKey(page.label)));
 	const list: PageLink[] = [];
 	const add = (page: PageLink | undefined) => {
-		if (page === undefined || page.path === "") return;
-		if (storage.shortcuts.some((shortcut) => samePath(shortcut.path, page.path))) return;
-		if (list.some((known) => samePath(known.path, page.path))) return;
+		if (page === undefined || page.path === "" || taken(page) || list.some((known) => samePath(known.path, page.path))) return;
 		list.push(page);
 	};
+	const sections = [...DEFAULT_SHORTCUTS, ...storage.discovered].sort((a, b) => a.label.localeCompare(b.label));
 	add(lastPage && { label: lastPage.label, path: lastPage.path });
-	for (const shortcut of DEFAULT_SHORTCUTS) add(shortcut);
-	for (const page of [...storage.discovered].reverse()) add(page);
+	for (const page of sections) add({ label: page.label, path: page.path });
 	return list;
 };
 
@@ -52,7 +52,7 @@ export const Settings = () => {
 		update();
 	};
 	const setShortcuts = (shortcuts: Shortcut[]) => {
-		storage.shortcuts = shortcuts;
+		saveShortcuts(shortcuts);
 		update();
 	};
 	const pages = candidates();
@@ -87,7 +87,7 @@ export const Settings = () => {
 
 			<LunaSettings title="Shortcuts" desc="TIDAL pages in the sidebar, in this order. Switch one off to hide it, or remove it.">
 				{storage.shortcuts.map((shortcut, index) => (
-					<LunaSetting key={shortcut.id} title={shortcut.label} desc={shortcut.path}>
+					<LunaSetting key={shortcut.id} title={shortcut.label} desc={shortcut.follow ? "Of the track playing" : undefined}>
 						<LunaSwitch
 							checked={shortcut.enabled}
 							onChange={(_: unknown, checked: boolean) =>
@@ -99,13 +99,13 @@ export const Settings = () => {
 				))}
 				<LunaSelectSetting
 					title="Add a page"
-					desc="The last TIDAL page you opened before these settings, and the pages behind Home's “View all” links (open Home once to list them)"
+					desc="The last TIDAL page you opened before these settings, and the sections with a “View all” link seen on Home and album pages (open them once to list them). Album and artist sections follow the track playing."
 					value={ADD_PROMPT}
 					onChange={(event: { target: { value: unknown } }) => {
 						const page = pages.find((candidate) => candidate.path === event.target.value);
 						if (page === undefined) return;
 						const builtIn = DEFAULT_SHORTCUTS.find((shortcut) => samePath(shortcut.path, page.path));
-						setShortcuts([...storage.shortcuts, builtIn ?? { id: `page-${Date.now()}`, label: page.label, path: page.path, icon: "link", enabled: true }]);
+						setShortcuts([...storage.shortcuts, builtIn ?? shortcutFor(page)]);
 					}}
 				>
 					<LunaSelectItem value={ADD_PROMPT} disabled>
@@ -113,7 +113,7 @@ export const Settings = () => {
 					</LunaSelectItem>
 					{pages.map((page) => (
 						<LunaSelectItem key={page.path} value={page.path}>
-							{page === pages[0] && lastPage && samePath(page.path, lastPage.path) ? `Last page opened: ${page.label}` : page.label} ({page.path})
+							{page === pages[0] && lastPage && samePath(page.path, lastPage.path) ? `Last page opened: ${page.label}` : page.label}
 						</LunaSelectItem>
 					))}
 				</LunaSelectSetting>
