@@ -1,3 +1,5 @@
+import { lowercaseMiddle } from "./textLine";
+
 /**
  * Switching between the list and TIDAL's grid keeps the page's main parts in place: the title, the List / Grid switch,
  * the filter field and the start of the albums. The list's places are measured on the list, and TIDAL's grid is moved
@@ -183,6 +185,27 @@ const describe = (element: Element | null | undefined, area: { left: number; top
 	return `${Math.round(box.left - area.left)},${Math.round(box.top - area.top)} ${Math.round(box.width)}x${Math.round(box.height)}`;
 };
 
+/** TIDAL's buttons on the title's line ("…", sort) centered on the title's lowercase letters, as they look */
+const centerTitleButtons = (title: HTMLElement, container: HTMLElement) => {
+	const middle = lowercaseMiddle(title);
+	const row = title.parentElement;
+	if (middle === undefined || !row || !container.contains(row)) return "";
+	const titleBox = title.getBoundingClientRect();
+	const moved: string[] = [];
+	for (const button of row.querySelectorAll<HTMLElement>("button")) {
+		if (button.contains(title) || isPluginElement(button)) continue;
+		const box = button.getBoundingClientRect();
+		// Only buttons on the title's line
+		if (box.height === 0 || box.bottom < titleBox.top || box.top > titleBox.bottom) continue;
+		const current = parseFloat(button.style.translate.split(" ")[1] ?? "0") || 0;
+		const next = Math.round((current + middle - (box.top + box.height / 2)) * 2) / 2;
+		if (Math.abs(next) > 12) continue;
+		if (Math.abs(next - current) > 0.3) setStyle(button, "translate", `0px ${next}px`);
+		moved.push(`${String(button.className).slice(0, 30)} ${next}px`);
+	}
+	return moved.join(", ");
+};
+
 /** Moves TIDAL's grid page to the list's places; returns how far things still were */
 export const alignNative = (title: HTMLElement) => {
 	// Only TIDAL's own grid page, once its title block and grid are drawn and the top bar's space is back
@@ -215,11 +238,13 @@ export const alignNative = (title: HTMLElement) => {
 		if (!block.contains(title) && !(filter && block.contains(filter)))
 			moved += Math.abs(shift(block, "marginTop", area.top + listLayout.content - grid.getBoundingClientRect().top));
 	}
+	const buttons = centerTitleButtons(title, container);
 	nativeLayoutState.lines = [
 		`list places (${listLayout.measured ? "measured" : "defaults"}): left ${listLayout.left}, right ${listLayout.right}, title ${listLayout.title}, filter ${listLayout.filter}, content ${listLayout.content}${listLayout.rejected ? ` (odd measure ignored: ${listLayout.rejected})` : ""}`,
 		`TIDAL's grid before: ${before}`,
 		`TIDAL's grid after: title ${describe(title, area)}, filter ${describe(filter, area)}, grid ${describe(grid, area)}`,
 		gridState.line,
+		`title line buttons moved: ${buttons || "none"}`,
 		`moved: ${[...document.querySelectorAll(`[${MOVED_ATTR}]`)].map((element) => `<${element.tagName.toLowerCase()} class="${String(element.className).slice(0, 40)}"> ${(element as HTMLElement).style.cssText.match(/margin[^;]*/g)?.join(", ") ?? ""}`).join(" | ")}`,
 	];
 	return moved;

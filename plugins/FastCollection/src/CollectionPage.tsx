@@ -5,6 +5,7 @@ import { imageUrl, navigate, openMenu, playAlbum } from "./actions";
 import { ensure, snapshot, subscribe, type Album, type Artist } from "./favorites";
 import { kindOfPage, nativeTitleStyle, openGrid, openList } from "./navigation";
 import { setAlbumSort, setArtistSort, storage, type AlbumSortBy, type ArtistSortBy, type Kind } from "./storage";
+import { lowercaseMiddle } from "./textLine";
 import { createViewToggle } from "./viewToggle";
 
 const ROW_HEIGHT = 56;
@@ -156,11 +157,10 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 				{album.type && album.type !== "ALBUM" && <span className="fc-type">{album.type === "SINGLE" ? "Single" : album.type}</span>}
 			</div>
 		</div>
+		<Popularity value={album.popularity} />
 		<span className="fc-cell" title={album.released}>
 			{yearOf(album.released)}
 		</span>
-		<span className="fc-cell fc-c-small">{album.tracks ?? ""}</span>
-		<span className="fc-cell fc-c-small">{formatDuration(album.duration)}</span>
 		<span className="fc-cell fc-text">
 			{album.artists.map((artist, index) => (
 				<React.Fragment key={`${artist.id}-${index}`}>
@@ -169,7 +169,12 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 				</React.Fragment>
 			))}
 		</span>
-		<Popularity value={album.popularity} />
+		<span className="fc-cell fc-c-small">{album.tracks ?? ""}</span>
+		<span className="fc-cell fc-c-small">{formatDuration(album.duration)}</span>
+		<span className="fc-cell fc-c-label" title={album.label}>
+			{album.label ?? ""}
+		</span>
+		<span className="fc-cell">{formatAdded(album.added)}</span>
 		<span className="fc-cell fc-c-quality">
 			{QUALITY.filter(([tag]) => album.tags?.includes(tag)).map(([tag, label]) => (
 				<span key={tag} className="fc-badge fc-quality">
@@ -177,10 +182,6 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 				</span>
 			))}
 		</span>
-		<span className="fc-cell fc-c-label" title={album.label}>
-			{album.label ?? ""}
-		</span>
-		<span className="fc-cell">{formatAdded(album.added)}</span>
 	</div>
 );
 
@@ -262,14 +263,14 @@ const ARTIST_SORTS: { by: ArtistSortBy; label: string; desc: boolean }[] = [
 const ALBUM_COLUMNS: Column<AlbumSortBy>[] = [
 	{ label: "" },
 	{ label: "Title", by: "title" },
+	{ label: "Popularity", by: "popularity" },
 	{ label: "Year", by: "released" },
+	{ label: "Artist", by: "artist" },
 	{ label: "Tracks", by: "tracks", className: "fc-c-small" },
 	{ label: "Length", by: "length", className: "fc-c-small" },
-	{ label: "Artist", by: "artist" },
-	{ label: "Popularity", by: "popularity" },
-	{ label: "Quality", by: "quality", className: "fc-c-quality" },
 	{ label: "Label", by: "label", className: "fc-c-label" },
 	{ label: "Added", by: "added" },
+	{ label: "Quality", by: "quality", className: "fc-c-quality" },
 ];
 const ARTIST_COLUMNS: Column<ArtistSortBy>[] = [
 	{ label: "" },
@@ -496,6 +497,23 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 
 	const range = useVisibleRange(list, visible.length);
 
+	// The count next to the title is centered on the title's lowercase letters (fonts can load late: checked again)
+	const meta = React.useRef<HTMLSpanElement>(null);
+	React.useEffect(() => {
+		const align = () => {
+			const element = meta.current;
+			if (!element || !title.current || element.getBoundingClientRect().height === 0) return;
+			const target = lowercaseMiddle(title.current);
+			const current = lowercaseMiddle(element);
+			if (target === undefined || current === undefined) return;
+			const top = (parseFloat(element.style.top) || 0) + target - current;
+			if (Math.abs(top - (parseFloat(element.style.top) || 0)) > 0.3) element.style.top = `${Math.round(top * 2) / 2}px`;
+		};
+		align();
+		const timer = setInterval(align, 1_000);
+		return () => clearInterval(timer);
+	}, []);
+
 	const sorts = kind === "albums" ? ALBUM_SORTS : ARTIST_SORTS;
 	const setSort = (by: string, desc?: boolean) => {
 		// Random again: a new order
@@ -511,11 +529,11 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 
 	return (
 		<div className="fc-page" ref={top}>
-			<header className="fc-header" style={{ display: "flex", alignItems: "center", gap: "14px", minHeight: "34px", margin: 0, padding: 0 }}>
+			<header className="fc-header" style={{ display: "flex", alignItems: "baseline", gap: "14px", minHeight: "34px", margin: 0, padding: 0 }}>
 				<h1 ref={title} style={{ margin: 0, padding: 0, flex: "0 0 auto", width: "auto", minWidth: 0 }}>
 					{kind === "albums" ? "Albums" : "Artists"}
 				</h1>
-				<span className="fc-meta">
+				<span className="fc-meta" ref={meta}>
 					{visible.length !== total ? `${number.format(visible.length)} of ${number.format(total)} ${noun}` : `${number.format(total)} ${noun}`}
 					<RefreshIcon loading={loaded.loading} onClick={() => ensure(kind, true)} />
 					{loaded.error && (
@@ -529,7 +547,9 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 					)}
 				</span>
 				<span style={{ flex: "1 1 auto" }} />
-				<ViewToggle kind={kind} />
+				<span style={{ alignSelf: "center", display: "flex" }}>
+					<ViewToggle kind={kind} />
+				</span>
 			</header>
 
 			<div className="fc-toolbar">
@@ -604,7 +624,7 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 export const STYLES = `
 .fc-page { padding: 16px 40px 160px; color: inherit; }
 .fc-header h1 { font-size: 25px; font-weight: 700; line-height: 32px; white-space: nowrap; }
-.fc-meta { display: inline-flex; align-items: center; flex-wrap: wrap; opacity: .6; font-size: 14px; white-space: nowrap; }
+.fc-meta { display: inline-flex; align-items: center; flex-wrap: wrap; opacity: .6; font-size: 14px; white-space: nowrap; position: relative; }
 .fc-refresh { opacity: .7; }
 .fc-refresh:hover, .fc-refresh:focus-visible { opacity: 1; background: rgba(255,255,255,.12); outline: none; }
 .fc-spinning svg { animation: fc-spin 1s linear infinite; }
@@ -627,15 +647,15 @@ export const STYLES = `
 .fc-icon-btn { padding: 8px 12px; min-width: 36px; }
 .fc-empty { opacity: .6; padding: 40px 0; }
 .fc-page { container-type: inline-size; }
-.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 2.2fr) 44px 52px 64px minmax(0, 1.5fr) 92px 64px minmax(0, 1.2fr) 100px; align-items: center; gap: 14px; }
-.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) 96px minmax(0, 1.6fr) 92px minmax(0, 1.1fr) 100px; align-items: center; gap: 14px; }
+.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 1.76fr) 92px 44px minmax(0, 1.5fr) 52px 64px minmax(0, 1.64fr) 100px 64px; align-items: center; gap: 14px; }
+.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1.2fr) 96px minmax(0, 0.95fr) 92px minmax(0, 2.15fr) 100px; align-items: center; gap: 14px; }
 @container (max-width: 1100px) {
-	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) 44px 52px 64px minmax(0, 1.4fr) 92px 64px 100px; }
-	.fc-artist-row { grid-template-columns: 44px minmax(0, 1.4fr) 96px minmax(0, 1.6fr) 92px 100px; }
+	.fc-album-row { grid-template-columns: 44px minmax(0, 1.8fr) 92px 44px minmax(0, 1.4fr) 52px 64px 100px 64px; }
+	.fc-artist-row { grid-template-columns: 44px minmax(0, 1.2fr) 96px minmax(0, 1fr) 92px 100px; }
 	.fc-c-label { display: none !important; }
 }
 @container (max-width: 850px) {
-	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) 44px minmax(0, 1.4fr) 92px 100px; }
+	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) 92px 44px minmax(0, 1.4fr) 100px; }
 	.fc-c-label, .fc-c-quality, .fc-c-small { display: none !important; }
 }
 .fc-btn-on { background: rgba(255,255,255,.2); }

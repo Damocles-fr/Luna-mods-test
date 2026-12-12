@@ -13,12 +13,12 @@ TIDAL scores every album and artist from 0 to 100 by how much they're played, bu
 
 - **Everything at once**: all your favorites are loaded in a few large requests (thousands of albums in seconds), and only the rows on screen are drawn, so scrolling stays smooth whatever the size.
 - **Instant sorting**: click a column title to sort by it, click it again to reverse the order. Your choice is remembered.
-  - Albums: Title, Year, Tracks, Length, Artist, **Popularity**, Quality (Max first, Dolby Atmos before stereo), Label, Added.
-  - Artists: Name, Albums (how many of your favorite albums are theirs), Latest of your albums (the newest of your favorite albums by them), **Popularity**, Added.
+  - Albums: Title, **Popularity**, Year, Artist, Tracks, Length, Label, Added, Quality (Max first, Dolby Atmos before stereo).
+  - Artists: Name, Albums (how many of your favorite albums are theirs), Latest of your albums (the newest of your favorite albums by them), **Popularity**, Credited as, Added.
   - **Random** shuffles the list; click it again to shuffle again.
 - **Filter as you type**: by title, artist or year (accents and case ignored). Esc clears it.
 - **Albums / EPs / Singles**: show one kind only, with counts.
-- Album rows: cover, title (E for explicit), year, tracks, length, artists, popularity, quality (Max, Atmos), record label and the date you added it.
+- Album rows: cover, title (E for explicit), popularity, year, artists, tracks, length, record label, the date you added it and quality (Max, Atmos).
 - Artist rows: picture, name, how many of your favorite albums are theirs (click it to list those albums), the latest of your favorite albums by them, popularity, what TIDAL credits them as (Artist, Songwriter, Producer…) and the date you added them.
 - Columns that don't fit a narrow window are left out (label first, then quality, tracks and length).
 - **Click** a row to open the album or artist, click an album's **cover to play** it, **right-click** for TIDAL's own menu (add to playlist, remove from favorites…). Middle-click works with [Middle Click Queue](../MiddleClickQueue).
