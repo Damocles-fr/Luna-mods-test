@@ -1,6 +1,5 @@
 import { getRouter } from "@luna/lib";
 
-import { becauseState } from "./BecausePage";
 import { history, sessionStart } from "./history";
 import { lastPage } from "./navigation";
 import { sidebarRoot, sidebarState } from "./sidebar";
@@ -72,16 +71,16 @@ export const diagnose = () => {
 			hidePurchases: storage.hidePurchases,
 			renameProfiles: storage.renameProfiles,
 		})}`,
-		`shortcuts: ${storage.shortcuts.map((shortcut) => `${shortcut.enabled ? "on" : "off"} ${shortcut.label} → ${shortcut.path}`).join(" | ")}`,
+		`shortcuts: ${storage.shortcuts.map((shortcut) => `${shortcut.enabled ? "on" : "off"} ${shortcut.label}${shortcut.follow ? " (follows)" : ""} → ${shortcut.path}`).join(" | ")}`,
+		`last track recorded: ${history.plays.at(-1) ? `${history.plays.at(-1)!.title} at ${new Date(history.plays.at(-1)!.at).toLocaleString()}` : "none"}, session started ${new Date(sessionStart).toLocaleString()}`,
 		`history: ${history.plays.length} plays, ${history.plays.filter((played) => played.at >= sessionStart).length} this session`,
-		`because you listened to: ${becauseState.sources} sections, Home feed ${becauseState.feed}${becauseState.errors.length > 0 ? `, errors: ${becauseState.errors.join(" | ")}` : ""}`,
 		`row template: ${sidebarState.template}`,
 		`rows added in: ${sidebarState.container}`,
 		`hidden: ${sidebarState.hidden.join(" | ") || "nothing"}`,
 		`renamed: ${sidebarState.renamed.join(" | ") || "nothing"}`,
 		"",
-		"## Pages found behind “View all” links",
-		...(storage.discovered.length > 0 ? storage.discovered.map((page) => `${page.label} → ${page.path}`) : ["none yet (open Home once)"]),
+		"## “Because you listened to” rows seen on Home",
+		...(storage.discovered.length > 0 ? storage.discovered.map((page) => `${page.label} → ${page.path}${page.at ? ` (${new Date(page.at).toISOString().slice(0, 10)})` : ""}`) : ["none yet (open Home once)"]),
 		"",
 		"## Sidebar",
 		...(root ? describeSidebar(root) : ["(sidebar not found)"]),

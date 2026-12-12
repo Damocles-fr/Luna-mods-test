@@ -38,19 +38,3 @@ export const ICONS = {
 } as const;
 
 export type IconName = keyof typeof ICONS;
-
-/** An icon that fits a page, from its address and title */
-export const iconFor = (path: string, label: string): IconName => {
-	const text = `${path} ${label}`.toLowerCase();
-	if (/history|most.?listened/.test(text)) return "chart";
-	if (/radio|station/.test(text)) return "radio";
-	if (/video/.test(text)) return "video";
-	if (/artist/.test(text)) return /favou?rite|related|fans|similar|artists/.test(text) ? "artists" : "artist";
-	if (/album/.test(text)) return "album";
-	if (/playlist/.test(text)) return "playlist";
-	if (/mix/.test(text)) return "mix";
-	if (/track|song|listened.?to/.test(text)) return "note";
-	if (/suggest|recommend|for.?you|enjoy|love|new/.test(text)) return "sparkle";
-	if (/recent|continue/.test(text)) return "recent";
-	return "link";
-};

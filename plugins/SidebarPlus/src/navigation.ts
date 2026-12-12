@@ -1,8 +1,7 @@
 import { type LunaUnloads } from "@luna/core";
 import { MediaItem, observe, redux, safeTimeout } from "@luna/lib";
 
-import { iconFor } from "./icons";
-import { setDiscovered, setShortcuts, storage, type PageLink, type Shortcut } from "./storage";
+import { BECAUSE_SECTION, setDiscovered, setShortcuts, storage, type PageLink, type Shortcut } from "./storage";
 
 /** Opens a TIDAL page, as TIDAL's own links do */
 export const navigate = (path: string) => {
@@ -15,12 +14,7 @@ export const currentPath = () => location.pathname + location.search;
 /** Same page, ignoring a trailing slash and the case */
 export const samePath = (a: string, b: string) => a.replace(/\/+$/, "").toLowerCase() === b.replace(/\/+$/, "").toLowerCase();
 
-/** Pages of an album or artist (Related Artists, More Albums by...) have its id in their address */
 const ITEM_PARAMS = ["albumId", "artistId"];
-export const canFollow = (path: string) => {
-	const { searchParams } = new URL(path, location.origin);
-	return ITEM_PARAMS.some((param) => searchParams.has(param));
-};
 
 /** The page's address for the track playing: its album and artist in place of those the page was found with */
 export const followedPath = async (path: string) => {
@@ -45,10 +39,10 @@ export const sectionKey = (label: string) =>
 // Luna's own pages (settings, plugin pages) open as /not-found?<name>
 const isLunaPage = (path: string) => path.startsWith("/not-found");
 
-/** The last TIDAL page shown before the settings, offered as a shortcut */
+/** The last TIDAL page shown before the settings, for the diagnostic report */
 export let lastPage: PageLink | undefined;
 
-const MAX_DISCOVERED = 60;
+const MAX_BECAUSE = 30;
 // "View all" pages of one item (an artist's albums...) are no use as shortcuts, those of an album page's sections are
 const ITEM_PAGE = /^\/(artist|album|playlist|mix|track|video|profile|user)s?\//i;
 const VIEW_ALL = `a[data-test="view-all-link"], a[href*="/view-all"], a[href*="/single-module-page/"]`;
@@ -90,29 +84,19 @@ const refreshShortcuts = (link: PageLink) => {
 	if (changed) setShortcuts(shortcuts);
 };
 
+/** "Because you listened to Meds" reads "Meds" */
+export const becauseAlbum = (label: string) => label.replace(/^because you listened to\s*:?\s*/i, "").trim();
+
 const remember = (link: PageLink) => {
 	refreshShortcuts(link);
-	const key = sectionKey(link.label);
-	// One entry per section: the newest album's "Related Artists" replaces the last one
-	const others = storage.discovered.filter((page) => !samePath(page.path, link.path) && sectionKey(page.label) !== key);
+	// Only TIDAL's "Because you listened to" rows are kept, for the plugin's page of them
+	if (!BECAUSE_SECTION.test(link.path)) return;
+	const label = becauseAlbum(link.label);
 	const known = storage.discovered.find((page) => samePath(page.path, link.path));
-	if (known?.label === link.label && others.length === storage.discovered.length - 1) return;
-	setDiscovered([...others, link].slice(-MAX_DISCOVERED));
-};
-
-/** A shortcut for a page, with a fitting icon, following the track playing when the page is an album's or artist's */
-export const shortcutFor = (page: PageLink): Shortcut => {
-	const follow = canFollow(page.path);
-	return {
-		id: `page-${Date.now()}`,
-		// "More Albums by Luna Shadows" shows the albums of the artist playing
-		label: follow ? page.label.replace(/\s+by\s+.*$/i, " by this artist") : page.label,
-		path: page.path,
-		icon: iconFor(page.path, page.label),
-		enabled: true,
-		follow: follow || undefined,
-		source: follow ? sectionKey(page.label) : undefined,
-	};
+	// Seen again: once a day is enough to keep it on top
+	if (known && known.label === label && Date.now() - (known.at ?? 0) < 86_400_000) return;
+	const others = storage.discovered.filter((page) => !samePath(page.path, link.path));
+	setDiscovered([...others, { label, path: link.path, at: Date.now() }].slice(-MAX_BECAUSE));
 };
 
 export const watchPages = (unloads: LunaUnloads) => {

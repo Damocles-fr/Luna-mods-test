@@ -14,8 +14,7 @@ import React from "react";
 
 import { copyToClipboard } from "../../../shared/clipboard";
 import { diagnose } from "./diagnose";
-import { lastPage, samePath, sectionKey, shortcutFor } from "./navigation";
-import { BECAUSE_SECTION, DEFAULT_SHORTCUTS, setShortcuts as saveShortcuts, settingsChanged, storage, type PageLink, type Shortcut } from "./storage";
+import { CATALOG, catalogPageOf, setShortcuts as saveShortcuts, settingsChanged, shortcutOf, storage, type Shortcut } from "./storage";
 
 type SwitchKey = "history" | "hideStudio" | "hidePurchases" | "renameProfiles";
 
@@ -24,22 +23,8 @@ const useRefresh = () => {
 	return refresh;
 };
 
-/** Pages that can be added: the last page visited, then the built in ones that were removed and the sections' pages, by name */
-const candidates = (): PageLink[] => {
-	const taken = (page: PageLink) =>
-		storage.shortcuts.some((shortcut) => samePath(shortcut.path, page.path) || (shortcut.follow && shortcut.source === sectionKey(page.label)));
-	const list: PageLink[] = [];
-	const add = (page: PageLink | undefined) => {
-		if (page === undefined || page.path === "" || taken(page) || list.some((known) => samePath(known.path, page.path))) return;
-		// Each album's "Because you listened to" is on the plugin's page of them all
-		if (BECAUSE_SECTION.test(page.path)) return;
-		list.push(page);
-	};
-	const sections = [...DEFAULT_SHORTCUTS, ...storage.discovered].sort((a, b) => a.label.localeCompare(b.label));
-	add(lastPage && { label: lastPage.label, path: lastPage.path });
-	for (const page of sections) add({ label: page.label, path: page.path });
-	return list;
-};
+/** Catalog pages not in the sidebar yet */
+const addable = () => CATALOG.filter((page) => !storage.shortcuts.some((shortcut) => catalogPageOf(shortcut) === page));
 
 const ADD_PROMPT = "add";
 
@@ -57,7 +42,7 @@ export const Settings = () => {
 		saveShortcuts(shortcuts);
 		update();
 	};
-	const pages = candidates();
+	const pages = addable();
 
 	return (
 		<>
@@ -89,7 +74,7 @@ export const Settings = () => {
 
 			<LunaSettings title="Shortcuts" desc="TIDAL pages in the sidebar, in this order. Switch one off to hide it, or remove it.">
 				{storage.shortcuts.map((shortcut, index) => (
-					<LunaSetting key={shortcut.id} title={shortcut.label} desc={shortcut.follow ? "Of the track playing" : undefined}>
+					<LunaSetting key={shortcut.id} title={shortcut.label} desc={catalogPageOf(shortcut)?.desc ?? (shortcut.follow ? "Of the track playing" : undefined)}>
 						<LunaSwitch
 							checked={shortcut.enabled}
 							onChange={(_: unknown, checked: boolean) =>
@@ -101,21 +86,19 @@ export const Settings = () => {
 				))}
 				<LunaSelectSetting
 					title="Add a page"
-					desc="The last TIDAL page you opened before these settings, and the sections with a “View all” link seen on Home and album pages (open them once to list them). Album and artist sections follow the track playing."
+					desc="Pages that take several clicks to reach in TIDAL. They go in the sidebar in this list's order."
 					value={ADD_PROMPT}
 					onChange={(event: { target: { value: unknown } }) => {
-						const page = pages.find((candidate) => candidate.path === event.target.value);
-						if (page === undefined) return;
-						const builtIn = DEFAULT_SHORTCUTS.find((shortcut) => samePath(shortcut.path, page.path));
-						setShortcuts([...storage.shortcuts, builtIn ?? shortcutFor(page)]);
+						const shortcut = shortcutOf(String(event.target.value));
+						if (shortcut !== undefined) setShortcuts([...storage.shortcuts, shortcut]);
 					}}
 				>
 					<LunaSelectItem value={ADD_PROMPT} disabled>
-						{pages.length > 0 ? "Choose a page…" : "No page to add yet"}
+						{pages.length > 0 ? "Choose a page…" : "Every page is in the sidebar"}
 					</LunaSelectItem>
 					{pages.map((page) => (
-						<LunaSelectItem key={page.path} value={page.path}>
-							{page === pages[0] && lastPage && samePath(page.path, lastPage.path) ? `Last page opened: ${page.label}` : page.label}
+						<LunaSelectItem key={page.id} value={page.id}>
+							{page.group} · {page.label}: {page.desc}
 						</LunaSelectItem>
 					))}
 				</LunaSelectSetting>
