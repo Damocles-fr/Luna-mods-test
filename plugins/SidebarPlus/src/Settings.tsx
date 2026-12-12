@@ -16,7 +16,7 @@ import { copyToClipboard } from "../../../shared/clipboard";
 import { diagnose } from "./diagnose";
 import { CATALOG, catalogPageOf, setShortcuts as saveShortcuts, settingsChanged, shortcutOf, storage, type Shortcut } from "./storage";
 
-type SwitchKey = "history" | "hideStudio" | "hidePurchases" | "renameProfiles" | "hideScrollbar" | "compactArtists" | "compactPages";
+type SwitchKey = "history" | "hideStudio" | "hideExplore" | "hidePurchases" | "renameProfiles" | "hideScrollbar" | "compactArtists" | "compactPages";
 
 const useRefresh = () => {
 	const [, refresh] = React.useReducer((count: number) => count + 1, 0);
@@ -105,6 +105,7 @@ export const Settings = () => {
 			</LunaSettings>
 
 			<LunaSettings title="Clean up" desc="TIDAL's own sidebar entries">
+				<LunaSwitchSetting title="Hide Explore" checked={storage.hideExplore} onChange={setSwitch("hideExplore")} />
 				<LunaSwitchSetting title="Hide Studio" checked={storage.hideStudio} onChange={setSwitch("hideStudio")} />
 				<LunaSwitchSetting title="Hide Purchases" checked={storage.hidePurchases} onChange={setSwitch("hidePurchases")} />
 				<LunaSwitchSetting title="Rename Profiles to Artists" checked={storage.renameProfiles} onChange={setSwitch("renameProfiles")} />
