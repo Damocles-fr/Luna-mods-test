@@ -31,24 +31,28 @@ const restoreSiblings = () => {
 	}
 };
 
-/** Pulls the page up by whatever space TIDAL's blocks leave above it, so its title sits where TIDAL's own titles do */
-const pullUp = (root: HTMLElement) => {
-	const main = root.closest("main");
-	if (!main) return 0;
-	root.style.marginTop = "0px";
-	const gap = Math.round(root.getBoundingClientRect().top - contentTop(main));
-	if (gap > 0) root.style.marginTop = `-${gap}px`;
-	return Math.max(gap, 0);
+/** Space TIDAL keeps above its pages for the top bar (back / forward arrows), read on TIDAL's own pages */
+let topBarSpace = 56;
+const readTopBarSpace = () => {
+	const main = document.querySelector<HTMLElement>("main#main, main");
+	const space = main ? parseFloat(getComputedStyle(main).paddingTop) : 0;
+	if (space >= 30 && space <= 150) topBarSpace = space;
+};
+/** Keeps that space on our pages: Luna clears the styles of the block it shows them in */
+const keepTopBarSpace = (root: HTMLElement) => {
+	const main = root.parentElement;
+	if (!main || parseFloat(getComputedStyle(main).paddingTop) >= topBarSpace) return;
+	main.style.setProperty("padding-top", `${topBarSpace}px`, "important");
 };
 
-const measure = (name: string, page: Page, pulled: number) => {
+const measure = (name: string, page: Page) => {
 	const content = page.root.querySelector(".sp-page");
 	const title = content?.querySelector("h1");
 	if (!content || !title) return false;
 	const main = page.root.closest("main");
 	const top = main ? contentTop(main) : 0;
 	const lines = [
-		`${name}: title ${Math.round(title.getBoundingClientRect().top - top)}px below the top bar (gap of ${pulled}px above the page removed)`,
+		`${name}: title ${Math.round(title.getBoundingClientRect().top - top)}px below the top bar (${topBarSpace}px kept for it)`,
 	];
 	for (let element: Element | null = content; element && element !== main?.parentElement; element = element.parentElement) {
 		const style = getComputedStyle(element);
@@ -66,13 +70,14 @@ const measure = (name: string, page: Page, pulled: number) => {
  */
 export const layoutPages = (unloads: LunaUnloads, pages: { name: string; page: Page }[]) => {
 	for (const { page } of pages)
-		Object.assign(page.pageStyles, { display: "block", justifyContent: "flex-start", alignItems: "stretch", padding: "0", margin: "0", height: "auto", minHeight: "0" });
+		Object.assign(page.pageStyles, { display: "block", justifyContent: "flex-start", alignItems: "stretch" });
 	unloads.add(restoreSiblings);
 	let shownName = "";
 	let measured = false;
 	const update = () => {
 		const shown = pages.find(({ name, page }) => location.search === `?${name}` && page.root.isConnected);
 		if (!shown) {
+			if (!location.pathname.startsWith("/not-found")) readTopBarSpace();
 			if (shownName) restoreSiblings();
 			shownName = "";
 			return;
@@ -83,8 +88,8 @@ export const layoutPages = (unloads: LunaUnloads, pages: { name: string; page: P
 			measured = false;
 		}
 		hideSiblings(shown.page.root);
-		const pulled = pullUp(shown.page.root);
-		if (!measured) measured = measure(shown.name, shown.page, pulled);
+		keepTopBarSpace(shown.page.root);
+		if (!measured) measured = measure(shown.name, shown.page);
 	};
 	safeInterval(unloads, update, 250);
 };
