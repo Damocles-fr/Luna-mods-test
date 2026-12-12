@@ -20,7 +20,7 @@ export const Settings = () => {
 			<LunaSettings>
 				<LunaSwitchSetting
 					title="Popularity column in track lists"
-					desc="A meter for each track, between Title and Artist (album and EP pages, playlists, favorites…)"
+					desc="A meter for each track, between Title and Artist (albums, EPs, playlists, favorites, artist pages, History…)"
 					checked={storage.tracks}
 					onChange={(_: unknown, checked?: boolean) => {
 						storage.tracks = checked ?? false;
@@ -29,7 +29,7 @@ export const Settings = () => {
 				/>
 				<LunaSelectSetting
 					title="Meters on album covers"
-					desc="A meter under each album, next to its year"
+					desc="A meter on the right of each album's title, under its cover"
 					value={storage.albumCards}
 					onChange={(event: SelectEvent) => {
 						storage.albumCards = event.target.value as AlbumCards;
@@ -42,15 +42,15 @@ export const Settings = () => {
 				</LunaSelectSetting>
 				<LunaSelectSetting
 					title="Scale"
-					desc="Relative: on an album page the album's most popular track fills the meter, on an artist page the artist's most popular track or album. Playlists and other lists use TIDAL's score."
+					desc="TIDAL's score: the same scale everywhere. Relative: on an album page the album's most popular track fills the meter, on an artist page the artist's most popular track or album (other lists keep TIDAL's score)."
 					value={storage.scale}
 					onChange={(event: SelectEvent) => {
 						storage.scale = event.target.value as Scale;
 						changed();
 					}}
 				>
-					<LunaSelectItem value="relative">Relative to the album or artist</LunaSelectItem>
 					<LunaSelectItem value="tidal">TIDAL's score out of 100</LunaSelectItem>
+					<LunaSelectItem value="relative">Relative to the album or artist</LunaSelectItem>
 				</LunaSelectSetting>
 				<LunaSwitchSetting
 					title="Show the score"
@@ -66,7 +66,7 @@ export const Settings = () => {
 			<LunaSettings title="Diagnostic">
 				<LunaButtonSetting
 					title="Copy a diagnostic report"
-					desc="Open an album page (or an artist page) first. Copies what the plugin sees of the track list, the album covers and their popularity to the clipboard"
+					desc="Copies what the plugin saw of the last page you opened before these settings (track rows, album covers, their popularity) to the clipboard"
 					onClick={async () => {
 						await copyToClipboard(diagnose());
 						Messager.Info("Popularity Meter: diagnostic copied to the clipboard");

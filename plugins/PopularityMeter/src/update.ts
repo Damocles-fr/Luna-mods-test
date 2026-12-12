@@ -1,4 +1,5 @@
 import { removeAlbumMeters, updateCards } from "./albums";
+import { noteForReport } from "./diagnose";
 import { removeTrackMeters, updateRows } from "./tracks";
 import { logEvent, trace, unloads } from "./unloads";
 
@@ -11,6 +12,7 @@ export const refresh = () => {
 		try {
 			updateRows();
 			updateCards();
+			noteForReport();
 		} catch (err) {
 			logEvent(`update failed: ${(err as Error).message}`);
 			trace.err("Update failed", err);

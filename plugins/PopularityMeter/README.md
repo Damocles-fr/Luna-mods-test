@@ -2,8 +2,8 @@
 
 Shows how popular tracks and albums are on TIDAL, with small meters:
 
-- **Track lists**: a **Popularity** column with a meter for each track, between **Title** and **Artist**. On album and EP pages, playlists, mixes, favorites and an artist's tracks.
-- **Artist pages**: a meter on each album, next to its year (Albums, EPs & Singles, Appears on).
+- **Track lists**: a **Popularity** column with a meter for each track, between **Title** and **Artist**, the same width on every page. On album and EP pages, playlists, mixes, favorites, an artist's top tracks and their "View all", suggestions, and Sidebar Plus' History.
+- **Album covers**: a meter on the right of each album's title, under its cover. On artist pages (Albums, EPs & Singles, Appears on, Sidebar Plus' Artist Discography), or everywhere if you like.
 - **Hover** a meter to see TIDAL's score out of 100.
 
 The meters take the colour of the text around them, so they follow your theme.
@@ -19,10 +19,10 @@ In **Luna Settings > Plugins > Popularity Meter**:
 - **Popularity column in track lists**: on or off.
 - **Meters on album covers**: on artist pages (default), everywhere, or off.
 - **Scale**:
-  - **Relative to the album or artist** (default): on an album page, the album's most popular track fills the meter and the others are shown in proportion. On an artist page, the artist's most popular track or album fills it. Lists such as playlists use TIDAL's score.
-  - **TIDAL's score out of 100**: the same scale everywhere, to compare artists with each other.
+  - **TIDAL's score out of 100** (default): the same scale everywhere, to compare tracks and artists with each other.
+  - **Relative to the album or artist**: on an album page, the album's most popular track fills the meter and the others are shown in proportion. On an artist page, the artist's most popular track or album fills it. Lists such as playlists keep TIDAL's score.
 - **Show the score**: writes the score next to each meter.
 
 ## Diagnostic
 
-If a meter is missing or misplaced, open the page where it happens, use **Copy report** in the plugin's settings and share the text. It lists the page's track rows and album covers as the plugin sees them, with their popularity. It holds no password or token.
+If a meter is missing or misplaced, open the page where it happens, wait 2 seconds, then go to the plugin's settings, use **Copy report** and share the text. The report is about the last page you opened before the settings: its track rows and album covers as the plugin sees them, with their popularity. It holds no password or token.

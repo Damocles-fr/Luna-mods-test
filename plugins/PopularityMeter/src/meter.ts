@@ -6,40 +6,59 @@ import { unloads } from "./unloads";
 /** Every element the plugin adds carries this attribute, so it can find (and remove) its own and nothing else */
 export const MARK = "data-damocles-popularity";
 
+/** Width of the Popularity column, the same on every page */
+export const COLUMN_WIDTH = 106;
+
 // The meter takes the text colour of where it sits (row, card), so it follows TIDAL's theme and theme plugins
 new StyleTag(
 	"damocles-popularity-meter",
 	unloads,
 	`
+[${MARK}="cell"], [${MARK}="header"] {
+	/* Same width on every page, as Fast Collection's Popularity column (92px and its 14px gap) */
+	flex: 0 0 ${COLUMN_WIDTH}px !important;
+	width: ${COLUMN_WIDTH}px !important;
+	min-width: ${COLUMN_WIDTH}px !important;
+	max-width: ${COLUMN_WIDTH}px !important;
+	box-sizing: border-box !important;
+	padding: 0 14px 0 4px !important;
+	margin: 0 !important;
+}
 [${MARK}="cell"] {
 	display: flex !important;
 	align-items: center;
 	justify-content: flex-start;
-	flex: 0 0 76px !important;
-	width: 76px !important;
-	min-width: 76px !important;
-	max-width: 76px !important;
-	box-sizing: border-box;
-	padding: 0 12px 0 4px;
 	overflow: hidden;
 }
 [${MARK}="header"] {
-	flex: 0 0 76px !important;
-	width: 76px !important;
-	min-width: 76px !important;
-	max-width: 76px !important;
-	box-sizing: border-box;
-	padding-left: 4px;
 	cursor: default !important;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	white-space: nowrap !important;
+	overflow: visible !important;
+	text-overflow: clip !important;
+}
+[${MARK}="header"] * {
+	overflow: visible !important;
+	text-overflow: clip !important;
+	white-space: nowrap !important;
+}
+/* The block holding an album's title and subtitle under its cover: the meter sits on its right, at the height of those lines */
+[${MARK}-text] {
+	position: relative !important;
+	padding-right: 46px !important;
+	box-sizing: border-box !important;
 }
 [${MARK}="card"] {
+	position: absolute;
+	right: 0;
+	top: 50%;
+	transform: translateY(-50%);
 	display: inline-flex;
 	align-items: center;
-	vertical-align: middle;
-	margin-left: 8px;
+	line-height: 1;
+}
+/* Sidebar Plus' History rows are a grid: one more column for ours, after the title */
+.sp-row:has(> [${MARK}="cell"]) {
+	grid-template-columns: 64px 40px minmax(0, 3fr) ${COLUMN_WIDTH}px minmax(0, 2fr) 56px 24px !important;
 }
 .damocles-pm {
 	display: inline-flex;
@@ -47,16 +66,22 @@ new StyleTag(
 	gap: 6px;
 	pointer-events: auto;
 }
+[${MARK}="cell"] .damocles-pm {
+	width: 100%;
+}
 .damocles-pm-bar {
 	position: relative;
 	display: inline-block;
-	width: 48px;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
 	height: 4px;
 	border-radius: 2px;
 	overflow: hidden;
 	background: color-mix(in srgb, currentColor 20%, transparent);
 }
 [${MARK}="card"] .damocles-pm-bar {
+	flex: none;
 	width: 36px;
 }
 .damocles-pm-fill {

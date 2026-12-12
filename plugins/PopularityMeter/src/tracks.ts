@@ -1,14 +1,17 @@
 import { albumTopTrack, artistTopTrack, trackScore } from "./data";
-import { MARK, renderMeter, type Top } from "./meter";
+import { COLUMN_WIDTH, MARK, renderMeter, type Top } from "./meter";
 import { currentPage } from "./page";
 import { storage } from "./storage";
 
-// TIDAL's track lists (album, playlist, mix, favorites, search, artist). Same anchors as other recent Luna plugins
-// (TidalTags, TidalGenres, StarRatings), so a TIDAL update that moves them is noticed quickly.
-export const ROW = 'div[data-test="tracklist-row"]';
-export const TITLE = '[data-test="table-row-title"]';
+// TIDAL's track lists: album, playlist, mix, favorites, search (data-test="tracklist-row"), and the other lists that are
+// built as table rows (artist's top tracks and their "View all", suggestions...), as QuickQueue finds them. Plus
+// Sidebar Plus' History rows. Same anchors as other recent Luna plugins (TidalTags, TidalGenres, QuickQueue).
+export const ROW = 'div[data-test="tracklist-row"], div[role="row"], div[class*="_tableRow_"], .sp-row[data-track-id]';
+export const TITLE = '[data-test="table-row-title"], [data-test="table-cell-title"], [class*="_titleCell_"], [class*="_titleText_"]';
 export const ARTIST = '[data-test="track-row-artist"], [class*="_artistColumn_"], [class*="_artistsInTrackCell_"]';
-export const DURATION = '[data-test="duration"]';
+export const DURATION = '[data-test="duration"], [class*="_timeColumn_"], [class*="_durationColumn_"]';
+const CONTEXT = '[class*="_contextColumn_"]';
+const TRACK_LINK = 'a[href*="/track/"]';
 const HEADER = '[role="columnheader"]';
 const OURS = `[${MARK}]`;
 
@@ -32,6 +35,8 @@ const asTrackId = (value: any): string | undefined => {
 export const rowTrackId = (row: Element): string | undefined => {
 	const id = row.getAttribute("data-track-id");
 	if (isId(id)) return id;
+	const link = row.querySelector(TRACK_LINK)?.getAttribute("href")?.match(/\/track\/(\d+)/)?.[1];
+	if (link) return link;
 	let fiber = reactFiber(row);
 	for (let depth = 0; fiber && depth < 15; depth++, fiber = fiber.return) {
 		const props = fiber.memoizedProps;
@@ -74,7 +79,12 @@ export type RowLayout = {
 
 /** Where the row's Title and Artist columns are */
 export const rowLayout = (row: Element): RowLayout | undefined => {
-	const title = row.querySelector(TITLE);
+	// Sidebar Plus' History: time, cover, title, album, duration
+	if (row.matches(".sp-row")) {
+		const title = row.querySelector(":scope > .sp-main");
+		return title ? { cells: row, title, before: row.querySelector(":scope > .sp-album") ?? undefined } : undefined;
+	}
+	const title = row.querySelector(TITLE) ?? row.querySelector(TRACK_LINK);
 	if (!title) return undefined;
 	// The artist of a track can also sit under its title, in the same column: that one isn't a column of its own
 	for (const artist of row.querySelectorAll(ARTIST)) {
@@ -86,10 +96,13 @@ export const rowLayout = (row: Element): RowLayout | undefined => {
 		if (!titleCell || !artistCell || titleCell === artistCell) continue;
 		return { cells, title: titleCell, before: titleCell.compareDocumentPosition(artistCell) & Node.DOCUMENT_POSITION_FOLLOWING ? artistCell : undefined };
 	}
-	const duration = row.querySelector(DURATION);
-	const cells = duration ? commonParent(title, duration) : undefined;
-	const titleCell = cells && childOf(cells, title);
-	if (cells && titleCell) return { cells, title: titleCell };
+	// No Artist column: right after the title, in the row of cells that also holds the duration or the "…" button
+	for (const other of [row.querySelector(DURATION), row.querySelector(CONTEXT)]) {
+		if (!other || other.contains(title) || title.contains(other)) continue;
+		const cells = commonParent(title, other);
+		const titleCell = cells && childOf(cells, title);
+		if (cells && titleCell && titleCell !== childOf(cells, other)) return { cells, title: titleCell };
+	}
 	return undefined;
 };
 // #endregion
@@ -99,14 +112,14 @@ export const rowLayout = (row: Element): RowLayout | undefined => {
 const gridPatched = new Map<HTMLElement, string>();
 
 const widenGrid = (container: Element, index: number) => {
-	if (!(container instanceof HTMLElement) || gridPatched.has(container)) return;
+	if (!(container instanceof HTMLElement) || gridPatched.has(container) || container.matches(".sp-row")) return;
 	const style = getComputedStyle(container);
 	if (!style.display.includes("grid")) return;
 	const columns = style.gridTemplateColumns.split(" ").filter(Boolean);
 	const children = [...container.children].filter((child) => !child.matches(OURS)).length;
 	if (columns.length !== children) return;
 	gridPatched.set(container, container.style.getPropertyValue("grid-template-columns"));
-	columns.splice(index, 0, "76px");
+	columns.splice(index, 0, `${COLUMN_WIDTH}px`);
 	container.style.setProperty("grid-template-columns", columns.join(" "), "important");
 };
 
@@ -207,8 +220,10 @@ export const updateRows = () => {
 	if (!storage.tracks) return;
 	const top = trackTop();
 	for (const row of document.querySelectorAll(ROW)) {
-		// Suggested tracks under a playlist aren't part of it
-		if (row.closest('[data-test="media-table-suggested-items"]')) continue;
+		// Only the page's lists (not the play queue panel). Suggested tracks under a playlist aren't part of it, header rows aren't tracks
+		if (!row.closest("main") || row.closest('[data-test="media-table-suggested-items"]') || row.querySelector(HEADER)) continue;
+		// A row inside another row (a table row inside TIDAL's track list row): only the outer one
+		if (row.parentElement?.closest(ROW)) continue;
 		const layout = rowLayout(row);
 		if (!layout) continue;
 		const id = rowTrackId(row);

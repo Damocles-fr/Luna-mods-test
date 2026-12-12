@@ -1,12 +1,12 @@
 import { redux } from "@luna/lib";
 
-import { CARD, cardAlbumId, metaLine } from "./albums";
+import { CARD, cardAlbumId, cardTextBlock } from "./albums";
 import { albumTopTrack, artistTopAlbum, artistTopTrack, stats } from "./data";
 import { MARK } from "./meter";
 import { currentPage } from "./page";
 import { storage } from "./storage";
 import { ARTIST, DURATION, ROW, rowLayout, rowTrackId, TITLE } from "./tracks";
-import { events } from "./unloads";
+import { events, unloads } from "./unloads";
 
 const MAX_TEXT = 50;
 const short = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text);
@@ -45,8 +45,8 @@ const ancestry = (element: Element, levels: number) => {
 	return lines;
 };
 
-/** What the plugin sees of the track list and album covers, to share when something doesn't work */
-export const diagnose = () => {
+/** What the plugin sees of the track lists and album covers of the page that is open */
+const report = () => {
 	const state = redux.store.getState();
 	const content = state.content;
 	const page = currentPage();
@@ -54,7 +54,7 @@ export const diagnose = () => {
 		"Popularity Meter diagnostic",
 		`TIDAL: ${navigator.userAgent}`,
 		`Settings: ${JSON.stringify({ ...storage })}`,
-		`Page: ${page.path} (album ${page.albumId ?? "-"}, artist ${page.artistId ?? "-"})`,
+		`Page: ${page.path}${location.search} (album ${page.albumId ?? "-"}, artist ${page.artistId ?? "-"})`,
 		`Store: ${Object.keys(content.mediaItems ?? {}).length} tracks/videos, ${Object.keys(content.albums ?? {}).length} albums, country ${state.session?.countryCode}`,
 		`Top on this page: album's track ${page.albumId ? albumTopTrack(page.albumId) : "-"}, artist's track ${page.artistId ? artistTopTrack(page.artistId) : "-"}, artist's album ${page.artistId ? artistTopAlbum(page.artistId) : "-"}`,
 		`Lookups: ${JSON.stringify(stats)}`,
@@ -76,6 +76,12 @@ export const diagnose = () => {
 			`  #${id ?? "?"} "${short(item?.title ?? row.querySelector(TITLE)?.textContent ?? "")}" popularity ${item?.popularity ?? "not in store"} | layout: ${layout ? (layout.before ? "before Artist" : "after Title") : "NOT FOUND"} | title ${!!row.querySelector(TITLE)}, artist ${row.querySelectorAll(ARTIST).length}, duration ${!!row.querySelector(DURATION)}`,
 		);
 	}
+	const kinds = ['div[data-test="tracklist-row"]', 'div[role="row"]', 'div[class*="_tableRow_"]', ".sp-row", "[data-track-id]", 'a[href*="/track/"]', '[class*="_contextColumn_"]'];
+	lines.push(`  in the page: ${kinds.map((kind) => `${kind} ${document.querySelectorAll(`main ${kind}`).length}`).join(", ")}`);
+	const missed = rows.find((row) => row.closest("main") && !rowLayout(row));
+	if (missed) lines.push("", "First row without a place for the meter:", ...ancestry(missed, 3), ...tree(missed, 4));
+	const loose = [...document.querySelectorAll('main a[href*="/track/"]')].find((link) => !link.closest(ROW));
+	if (loose) lines.push("", "First track link outside any known row:", ...ancestry(loose, 8), `  ${describe(loose)}`);
 	if (rows[0]) {
 		lines.push("", "First row:", ...ancestry(rows[0], 4), ...tree(rows[0], 3));
 		const root = rows[0].closest('[aria-label="Tracklist"]');
@@ -87,7 +93,7 @@ export const diagnose = () => {
 
 	// Album cards
 	const cards = [...document.querySelectorAll(CARD)];
-	lines.push("", `Album cards: ${cards.length}, with year line: ${cards.filter((card) => metaLine(card)).length}, our meters: ${document.querySelectorAll(`[${MARK}="card"]`).length}, album links on page: ${document.querySelectorAll('a[href*="/album/"]').length}`);
+	lines.push("", `Album cards: ${cards.length}, with a title block: ${cards.filter((card) => cardTextBlock(card)).length}, our meters: ${document.querySelectorAll(`[${MARK}="card"]`).length}, album links on page: ${document.querySelectorAll('a[href*="/album/"]').length}`);
 	for (const card of cards.slice(0, 8)) {
 		const id = cardAlbumId(card);
 		const album = id ? (content.albums[id] as any) : undefined;
@@ -101,4 +107,33 @@ export const diagnose = () => {
 
 	lines.push("", "Recent events:", ...(events.length ? events.map((event) => `  ${event}`) : ["  none"]));
 	return lines.join("\n");
+};
+
+// Copy report is pressed in Luna's settings, which is a page of its own: the report of the page opened before is kept,
+// taken a moment after the page settles, while browsing
+const isSettings = () => location.search.includes("LunaSettings");
+let lastReport: { at: string; text: string } | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let lastTaken = 0;
+unloads.add(() => clearTimeout(timer));
+
+/** Called after each update: keeps the report of the page being browsed */
+export const noteForReport = () => {
+	if (isSettings()) return;
+	clearTimeout(timer);
+	timer = setTimeout(
+		() => {
+			if (isSettings()) return;
+			lastTaken = Date.now();
+			lastReport = { at: new Date().toLocaleTimeString(), text: report() };
+		},
+		Math.max(1500, 4000 - (Date.now() - lastTaken)),
+	);
+};
+
+/** What the plugin saw of the last page opened before the settings, to share when something doesn't work */
+export const diagnose = () => {
+	if (!isSettings()) return report();
+	if (!lastReport) return `${report()}\n\nNo other page seen yet: open the page with the problem, wait 2 seconds, then come back here.`;
+	return `Report of the last page opened (taken at ${lastReport.at}):\n${lastReport.text}`;
 };
