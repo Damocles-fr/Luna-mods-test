@@ -20,7 +20,7 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 | **[Fast Collection](plugins/FastCollection/README.md)**<br>`@damocles-fr/fast-collection` | • Favorite Albums and Artists as a **fast list**, all loaded at once<br>• **See and sort by popularity**, plus year, label, quality, tracks, length…<br>• Filter as you type, Albums / EPs / Singles, Random<br>• **TIDAL's grid made denser**: more covers per row, less space, same layout as the list<br>• **Collection links**: Artists first, hide Videos or Mixes & Radio | Beta&nbsp;0.6.0<br>stable&nbsp;store |
 | **[Middle Click Queue](plugins/MiddleClickQueue/README.md)**<br>`@damocles-fr/middle-click-queue` | • Middle-click a track anywhere in TIDAL to add it to the play queue<br>• Middle-click an album cover to add the whole album<br>• End of the queue or right after the current track, optional notification | Beta&nbsp;0.5.1<br>stable&nbsp;store |
 | **[Fullscreen Button](plugins/FullscreenButton/README.md)**<br>`@damocles-fr/fullscreen-button` | • A button in the player bar for true fullscreen, over the Windows taskbar<br>• TIDAL's top bar hidden, normal layout kept<br>• F11 to switch, Esc to leave | Beta&nbsp;0.1.0<br>stable&nbsp;store |
-| **Audio Switch**<br>`@damocles-fr/audio-switch` | • Quick audio output switch with exclusive mode | Planned |
+| **Exclusive Output Switch**<br>`@damocles-fr/exclusive-output-switch` | • One-click switch between System default and a chosen output in exclusive mode | Planned |
 | **Now Playing Tabs**<br>`@damocles-fr/now-playing-tabs` | • Artist bio and current play queue in Now Playing | Planned |
 
 Each plugin's page has the full list of its features and settings.
