@@ -2,7 +2,7 @@
 	"name": "@damocles-fr/popularity-meter",
 	"version": "0.3.0-dev",
 	"description": "[Dev] Popularity meters: a Popularity column in track lists (between Title and Artist on album pages) and a meter on each album of an artist's page.",
-	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/dev/plugins/PopularityMeter",
+	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/PopularityMeter",
 	"author": {
 		"name": "Damocles-fr",
 		"url": "https://github.com/Damocles-fr",
