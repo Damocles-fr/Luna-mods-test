@@ -21,7 +21,7 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 | **[Middle Click Queue](plugins/MiddleClickQueue/README.md)**<br>`@damocles-fr/middle-click-queue` | • Middle-click a track anywhere in TIDAL to add it to the play queue<br>• Middle-click an album cover to add the whole album<br>• End of the queue or right after the current track, optional notification | Beta&nbsp;0.5.1<br>stable&nbsp;store |
 | **[Fullscreen Button](plugins/FullscreenButton/README.md)**<br>`@damocles-fr/fullscreen-button` | • A button in the player bar for true fullscreen, over the Windows taskbar<br>• TIDAL's top bar hidden, normal layout kept<br>• F11 to switch, Esc to leave | Beta&nbsp;0.1.0<br>stable&nbsp;store |
 | **[Exclusive Output Switch](plugins/ExclusiveOutputSwitch/README.md)**<br>`@damocles-fr/exclusive-output-switch` | • **One click** in the player bar puts your output in **exclusive mode**, from System Default or from shared mode<br>• A second click takes you back<br>• Any output (AVR, DAC, sound card…), chosen in the settings<br>• Next to TIDAL's Sound output button, or in its place | Beta&nbsp;0.1.0<br>stable&nbsp;store |
-| **Now Playing Tabs**<br>`@damocles-fr/now-playing-tabs` | • Artist bio and current play queue in Now Playing | Planned |
+| **[Now Playing Bio](plugins/NowPlayingBio/README.md)**<br>`@damocles-fr/now-playing-bio` | • A **Bio** button in Now Playing, next to Credits<br>• The artist's **biography** where the lyrics or credits show, with clickable artists and albums<br>• Follows the track playing, every artist of a track, same look as TIDAL and your theme | Beta&nbsp;0.1.8<br>stable&nbsp;store |
 
 Each plugin's page has the full list of its features and settings.
 
@@ -45,3 +45,4 @@ Every push to `dev` or `main` publishes the matching store through GitHub Action
 - [Inrixia](https://github.com/Inrixia/luna-plugins/tree/master/plugins/TidalTags)'s TidalTags: Popularity Meter adds its column and album meters at the same places TidalTags adds its own.
 - [visiuun](https://github.com/visiuun/tidaluna-plugins): Middle Click Queue follows QuickQueue's approach to find a row's track and add it to the queue.
 - [Inrixia](https://github.com/Inrixia/luna-plugins/tree/master/plugins/PersistSettings)'s PersistSettings and [vMohammad24](https://github.com/vMohammad24/luna-plugins)'s quickExclusiveMode showed how to turn exclusive mode on from a plugin, which Exclusive Output Switch builds on.
+- [BaeHyolyn](https://github.com/BaeHyolyn/luna-plugins)'s TidalEQ showed how to add a tab to Now Playing by borrowing TIDAL's Credits panel, which Now Playing Bio does too.
