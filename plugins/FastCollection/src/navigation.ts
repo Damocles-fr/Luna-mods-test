@@ -163,7 +163,18 @@ export const startNavigation = (unloads: LunaUnloads) => {
 		document.removeEventListener("scroll", follow, { capture: true });
 		window.removeEventListener("resize", follow);
 	});
-	safeInterval(unloads, updateToggle, 500);
+	safeInterval(
+		unloads,
+		() => {
+			updateToggle();
+			// TIDAL drew its grid again (filter, new data): adjust it again
+			const kind = kindOfPath(location.pathname);
+			const grid = document.querySelector("main [data-test='grid']");
+			if (kind !== undefined && !listMode(kind) && storage.compactGrid && grid && !grid.hasAttribute("data-fast-collection-grid"))
+				alignUntil = Math.max(alignUntil, Date.now() + 1_000);
+		},
+		500,
+	);
 	safeInterval(unloads, alignTick, 100);
 	unloads.add(restoreNative);
 

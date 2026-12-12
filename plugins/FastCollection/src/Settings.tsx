@@ -3,6 +3,7 @@ import { LunaButtonSetting, LunaSettings, LunaSwitchSetting } from "@luna/ui";
 import React from "react";
 
 import { copyToClipboard } from "../../../shared/clipboard";
+import { updateCollectionLinks } from "./collectionLinks";
 import { diagnose } from "./diagnose";
 import { settingsChanged } from "./navigation";
 import { setListMode, storage, type Kind } from "./storage";
@@ -39,6 +40,37 @@ export const Settings = () => {
 					checked={storage.images}
 					onChange={(_: unknown, checked?: boolean) => {
 						storage.images = checked ?? false;
+						refresh();
+					}}
+				/>
+			</LunaSettings>
+
+			<LunaSettings title="Sidebar" desc="The Collection links of TIDAL's left sidebar">
+				<LunaSwitchSetting
+					title="Artists first"
+					desc="Order: Artists, Albums, Tracks, Playlists, Save for Later, Videos, Mixes & Radio"
+					checked={storage.collectionOrder}
+					onChange={(_: unknown, checked?: boolean) => {
+						storage.collectionOrder = checked ?? false;
+						updateCollectionLinks();
+						refresh();
+					}}
+				/>
+				<LunaSwitchSetting
+					title="Hide Videos"
+					checked={storage.hideVideos}
+					onChange={(_: unknown, checked?: boolean) => {
+						storage.hideVideos = checked ?? false;
+						updateCollectionLinks();
+						refresh();
+					}}
+				/>
+				<LunaSwitchSetting
+					title="Hide Mixes & Radio"
+					checked={storage.hideMixes}
+					onChange={(_: unknown, checked?: boolean) => {
+						storage.hideMixes = checked ?? false;
+						updateCollectionLinks();
 						refresh();
 					}}
 				/>

@@ -1,5 +1,4 @@
-import { contentBox, listLayout } from "./nativeLayout";
-import { topBarSpace } from "./pageLayout";
+import { contentBox, isPluginElement, listLayout, topBarSpace } from "./nativeLayout";
 
 export type View = "list" | "grid";
 
@@ -51,7 +50,7 @@ export const nativeTitle = () => {
 	const main = document.querySelector<HTMLElement>("main#main, main");
 	if (!main) return undefined;
 	return [...main.querySelectorAll<HTMLElement>("h1, h2")].find(
-		(heading) => heading.getBoundingClientRect().height > 0 && heading.textContent?.trim(),
+		(heading) => !isPluginElement(heading) && heading.getBoundingClientRect().height > 0 && heading.textContent?.trim(),
 	);
 };
 

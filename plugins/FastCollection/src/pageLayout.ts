@@ -2,7 +2,7 @@ import { type LunaUnloads } from "@luna/core";
 import { safeInterval } from "@luna/lib";
 import type { Page } from "@luna/ui";
 
-import { measureList } from "./nativeLayout";
+import { measureList, readTopBarSpace, restoreInside, topBarSpace } from "./nativeLayout";
 
 // Same approach as Sidebar Plus's plugin pages (plugins/SidebarPlus/src/pageLayout.ts)
 
@@ -36,13 +36,6 @@ const restoreSiblings = () => {
 	}
 };
 
-/** Space TIDAL keeps above its pages for the top bar (back / forward arrows), read on TIDAL's own pages */
-export let topBarSpace = 56;
-const readTopBarSpace = () => {
-	const main = document.querySelector<HTMLElement>("main#main, main");
-	const space = main ? parseFloat(getComputedStyle(main).paddingTop) : 0;
-	if (space >= 30 && space <= 150) topBarSpace = space;
-};
 /** Keeps that space on our pages: Luna clears the styles of the block it shows them in */
 const keepTopBarSpace = (root: HTMLElement) => {
 	const main = root.parentElement;
@@ -81,7 +74,8 @@ export const layoutPages = (unloads: LunaUnloads, pages: { name: string; page: P
 	const update = () => {
 		const shown = pages.find(({ name, page }) => location.search === `?${name}` && page.root.isConnected);
 		if (!shown) {
-			if (!location.pathname.startsWith("/not-found")) readTopBarSpace();
+			const main = document.querySelector<HTMLElement>("main#main, main");
+			if (main && !location.pathname.startsWith("/not-found")) readTopBarSpace(main);
 			if (shownName) restoreSiblings();
 			shownName = "";
 			return;
@@ -93,6 +87,8 @@ export const layoutPages = (unloads: LunaUnloads, pages: { name: string; page: P
 		}
 		hideSiblings(shown.page.root);
 		keepTopBarSpace(shown.page.root);
+		// Nothing of TIDAL's grid adjustments may stay on the list
+		restoreInside(shown.page.root);
 		if (!measured) measured = measure(shown.name, shown.page);
 		measureList(shown.page.root);
 	};

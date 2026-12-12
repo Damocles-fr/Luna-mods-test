@@ -1,5 +1,6 @@
 import { redux } from "@luna/lib";
 
+import { collectionLinksState } from "./collectionLinks";
 import { loadLog, snapshot, tidalFavoriteCount } from "./favorites";
 import { nativePageState, navLog } from "./navigation";
 import { pageLayoutState } from "./pageLayout";
@@ -65,7 +66,9 @@ export const diagnose = () => {
 		...(navLog.length > 0 ? navLog : ["nothing yet"]),
 		"",
 		`## Links to Collection pages (${links.length})`,
-		...links.slice(0, 12).flatMap((link) => [...ancestry(link), ""]),
+		collectionLinksState.line,
+		"",
+		...links.slice(0, 3).flatMap((link) => [...ancestry(link), ""]),
 		"## Plugin's page in TIDAL's window",
 		...pageLayoutState.lines,
 		"",

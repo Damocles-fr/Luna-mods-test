@@ -52,7 +52,10 @@ const useVisibleRange = (list: React.RefObject<HTMLDivElement | null>, count: nu
 		// TIDAL's page scrolls in one of its own elements: listen to every scroll
 		document.addEventListener("scroll", schedule, { capture: true, passive: true });
 		window.addEventListener("resize", schedule);
+		// Pages swapped under the list move it without any scroll event
+		const timer = setInterval(schedule, 400);
 		return () => {
+			clearInterval(timer);
 			cancelAnimationFrame(frame);
 			document.removeEventListener("scroll", schedule, { capture: true });
 			window.removeEventListener("resize", schedule);
@@ -153,6 +156,11 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 				{album.type && album.type !== "ALBUM" && <span className="fc-type">{album.type === "SINGLE" ? "Single" : album.type}</span>}
 			</div>
 		</div>
+		<span className="fc-cell" title={album.released}>
+			{yearOf(album.released)}
+		</span>
+		<span className="fc-cell fc-c-small">{album.tracks ?? ""}</span>
+		<span className="fc-cell fc-c-small">{formatDuration(album.duration)}</span>
 		<span className="fc-cell fc-text">
 			{album.artists.map((artist, index) => (
 				<React.Fragment key={`${artist.id}-${index}`}>
@@ -161,9 +169,7 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 				</React.Fragment>
 			))}
 		</span>
-		<span className="fc-cell fc-c-label" title={album.label}>
-			{album.label ?? ""}
-		</span>
+		<Popularity value={album.popularity} />
 		<span className="fc-cell fc-c-quality">
 			{QUALITY.filter(([tag]) => album.tags?.includes(tag)).map(([tag, label]) => (
 				<span key={tag} className="fc-badge fc-quality">
@@ -171,12 +177,9 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 				</span>
 			))}
 		</span>
-		<span className="fc-cell" title={album.released}>
-			{yearOf(album.released)}
+		<span className="fc-cell fc-c-label" title={album.label}>
+			{album.label ?? ""}
 		</span>
-		<span className="fc-cell fc-c-small">{album.tracks ?? ""}</span>
-		<span className="fc-cell fc-c-small">{formatDuration(album.duration)}</span>
-		<Popularity value={album.popularity} />
 		<span className="fc-cell">{formatAdded(album.added)}</span>
 	</div>
 );
@@ -203,15 +206,6 @@ const ArtistRow = ({ artist, top, stats }: { artist: Artist; top: number; stats?
 				</Link>
 			</div>
 		</div>
-		<span className="fc-cell fc-text fc-c-label">{artist.roles?.join(", ") ?? ""}</span>
-		<span className="fc-cell fc-text">
-			{stats?.latest && (
-				<>
-					<Link path={`/album/${stats.latest.id}`}>{stats.latest.title}</Link>
-					{stats.latest.released && <span className="fc-version"> · {yearOf(stats.latest.released)}</span>}
-				</>
-			)}
-		</span>
 		<span className="fc-cell">
 			{(stats?.count ?? 0) > 0 && (
 				<a
@@ -229,7 +223,16 @@ const ArtistRow = ({ artist, top, stats }: { artist: Artist; top: number; stats?
 				</a>
 			)}
 		</span>
+		<span className="fc-cell fc-text">
+			{stats?.latest && (
+				<>
+					<Link path={`/album/${stats.latest.id}`}>{stats.latest.title}</Link>
+					{stats.latest.released && <span className="fc-version"> · {yearOf(stats.latest.released)}</span>}
+				</>
+			)}
+		</span>
 		<Popularity value={artist.popularity} />
+		<span className="fc-cell fc-text fc-c-label">{artist.roles?.join(", ") ?? ""}</span>
 		<span className="fc-cell">{formatAdded(artist.added)}</span>
 	</div>
 );
@@ -259,22 +262,22 @@ const ARTIST_SORTS: { by: ArtistSortBy; label: string; desc: boolean }[] = [
 const ALBUM_COLUMNS: Column<AlbumSortBy>[] = [
 	{ label: "" },
 	{ label: "Title", by: "title" },
-	{ label: "Artist", by: "artist" },
-	{ label: "Label", by: "label", className: "fc-c-label" },
-	{ label: "Quality", by: "quality", className: "fc-c-quality" },
 	{ label: "Year", by: "released" },
 	{ label: "Tracks", by: "tracks", className: "fc-c-small" },
 	{ label: "Length", by: "length", className: "fc-c-small" },
+	{ label: "Artist", by: "artist" },
 	{ label: "Popularity", by: "popularity" },
+	{ label: "Quality", by: "quality", className: "fc-c-quality" },
+	{ label: "Label", by: "label", className: "fc-c-label" },
 	{ label: "Added", by: "added" },
 ];
 const ARTIST_COLUMNS: Column<ArtistSortBy>[] = [
 	{ label: "" },
 	{ label: "Name", by: "name" },
-	{ label: "Credited as", className: "fc-c-label" },
-	{ label: "Latest of your albums", by: "latest" },
 	{ label: "Albums", by: "albums" },
+	{ label: "Latest of your albums", by: "latest" },
 	{ label: "Popularity", by: "popularity" },
+	{ label: "Credited as", className: "fc-c-label" },
 	{ label: "Added", by: "added" },
 ];
 
@@ -390,6 +393,20 @@ const RefreshIcon = ({ loading, onClick }: { loading: boolean; onClick: () => vo
 	</span>
 );
 
+/** Two crossing arrows, drawn like the switch's icons */
+const ShuffleIcon = () => (
+	<svg viewBox="0 0 24 24" aria-hidden="true">
+		<path
+			d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+		/>
+	</svg>
+);
+
 export const CollectionPage = ({ kind }: { kind: Kind }) => {
 	const loaded = useFavorites(kind);
 	// Artists show how many of their albums are in the favorites
@@ -407,6 +424,9 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 	// Load when opened, and again when it's opened later (the page stays mounted between visits)
 	React.useEffect(() => {
 		const opened = () => {
+			// Opens at the top, like TIDAL's pages (the block that scrolls is shared by all pages)
+			const main = top.current?.closest("main");
+			if (main && main.scrollTop > 0) main.scrollTop = 0;
 			ensure(kind);
 			if (kind === "artists") ensure("albums");
 			if (kind === "albums" && pendingArtist !== undefined) {
@@ -545,7 +565,8 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 					onClick={() => setSort("random")}
 					title={sort.by === "random" ? "Shuffle again (click a column title to sort again)" : "Random order"}
 				>
-					⤮ Random
+					<ShuffleIcon />
+					<span>Random</span>
 				</button>
 			</div>
 
@@ -606,19 +627,20 @@ export const STYLES = `
 .fc-icon-btn { padding: 8px 12px; min-width: 36px; }
 .fc-empty { opacity: .6; padding: 40px 0; }
 .fc-page { container-type: inline-size; }
-.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1.5fr) minmax(0, 1.2fr) 64px 44px 56px 64px 92px 100px; align-items: center; gap: 14px; }
-.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 1.6fr) 96px 92px 100px; align-items: center; gap: 14px; }
+.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 2.2fr) 44px 52px 64px minmax(0, 1.5fr) 92px 64px minmax(0, 1.2fr) 100px; align-items: center; gap: 14px; }
+.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) 96px minmax(0, 1.6fr) 92px minmax(0, 1.1fr) 100px; align-items: center; gap: 14px; }
 @container (max-width: 1100px) {
-	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.4fr) 64px 44px 56px 64px 92px 100px; }
-	.fc-artist-row { grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1.6fr) 96px 92px 100px; }
+	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) 44px 52px 64px minmax(0, 1.4fr) 92px 64px 100px; }
+	.fc-artist-row { grid-template-columns: 44px minmax(0, 1.4fr) 96px minmax(0, 1.6fr) 92px 100px; }
 	.fc-c-label { display: none !important; }
 }
 @container (max-width: 850px) {
-	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.4fr) 44px 92px 100px; }
+	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) 44px minmax(0, 1.4fr) 92px 100px; }
 	.fc-c-label, .fc-c-quality, .fc-c-small { display: none !important; }
 }
 .fc-btn-on { background: rgba(255,255,255,.2); }
-.fc-random { height: 40px; padding: 0 16px; }
+.fc-random { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 18px 0 15px; line-height: 1; }
+.fc-random svg { display: block; flex: none; width: 18px; height: 18px; opacity: .85; }
 .fc-columns { padding: 10px 10px 8px; margin-top: 16px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .55; user-select: none; }
 .fc-col { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-sortable { cursor: pointer; }

@@ -17,6 +17,12 @@ export const storage = await ReactiveStore.getPluginStorage("FastCollection", {
 	compactGrid: true,
 	albumSort: { by: "added", desc: true } as Sort<AlbumSortBy>,
 	artistSort: { by: "added", desc: true } as Sort<ArtistSortBy>,
+	/** Sidebar's Collection links in the order Artists, Albums, Tracks, Playlists, Save for Later, Videos, Mixes & Radio */
+	collectionOrder: false,
+	/** Hides the sidebar's Videos link */
+	hideVideos: false,
+	/** Hides the sidebar's Mixes & Radio link */
+	hideMixes: false,
 	/** All, ALBUM, EP or SINGLE */
 	albumType: "all",
 });
