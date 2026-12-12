@@ -4,5 +4,7 @@ const idAfter = (kind: string, path: string) => path.match(new RegExp(`/${kind}/
 /** The album or artist whose page is open */
 export const currentPage = () => {
 	const path = location.pathname;
-	return { path, albumId: idAfter("album", path), artistId: idAfter("artist", path) };
+	// An artist's "View all" pages: /artist/ARTIST_TOP_TRACKS/view-all?artistId=123
+	const artistParam = new URLSearchParams(location.search).get("artistId");
+	return { path, albumId: idAfter("album", path), artistId: idAfter("artist", path) ?? (artistParam && /^\d+$/.test(artistParam) ? artistParam : undefined) };
 };

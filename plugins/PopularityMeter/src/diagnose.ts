@@ -1,11 +1,11 @@
 import { redux } from "@luna/lib";
 
-import { CARD, cardAlbumId, cardTextBlock } from "./albums";
+import { CARD, cardAlbumId, cardTitleLine } from "./albums";
 import { albumTopTrack, artistTopAlbum, artistTopTrack, stats } from "./data";
 import { MARK } from "./meter";
 import { currentPage } from "./page";
 import { storage } from "./storage";
-import { ARTIST, DURATION, ROW, rowLayout, rowTrackId, TITLE } from "./tracks";
+import { ARTIST, DURATION, isTrackRow, ROW, rowLayout, rowTrackId, TITLE } from "./tracks";
 import { events, unloads } from "./unloads";
 
 const MAX_TEXT = 50;
@@ -36,6 +36,21 @@ const tree = (element: Element, depth: number, indent = "  "): string[] => {
 	const lines = [`${indent}${describe(element)}`];
 	if (depth > 0) for (const child of [...element.children].slice(0, 12)) lines.push(...tree(child, depth - 1, indent + "  "));
 	return lines;
+};
+
+/** The prop names of the React components above an element, to find where TIDAL keeps a row's track */
+const propsSummary = (element: Element) => {
+	const key = Object.keys(element).find((name) => name.startsWith("__reactFiber$"));
+	let fiber = key ? (element as any)[key] : undefined;
+	const parts: string[] = [];
+	for (let depth = 0; fiber && depth < 12; depth++, fiber = fiber.return) {
+		const props = fiber.memoizedProps;
+		if (!props || typeof props !== "object" || typeof fiber.type === "string") continue;
+		const names = Object.keys(props).filter((name) => name !== "children").slice(0, 10);
+		const item = props.item ?? props.track ?? props.data;
+		parts.push(`${depth}:{${names.join(",")}}${item && typeof item === "object" ? ` item{${Object.keys(item).slice(0, 8).join(",")}}` : ""}`);
+	}
+	return parts.join(" ") || "none";
 };
 
 const ancestry = (element: Element, levels: number) => {
@@ -76,12 +91,14 @@ const report = () => {
 			`  #${id ?? "?"} "${short(item?.title ?? row.querySelector(TITLE)?.textContent ?? "")}" popularity ${item?.popularity ?? "not in store"} | layout: ${layout ? (layout.before ? "before Artist" : "after Title") : "NOT FOUND"} | title ${!!row.querySelector(TITLE)}, artist ${row.querySelectorAll(ARTIST).length}, duration ${!!row.querySelector(DURATION)}`,
 		);
 	}
-	const kinds = ['div[data-test="tracklist-row"]', 'div[role="row"]', 'div[class*="_tableRow_"]', ".sp-row", "[data-track-id]", 'a[href*="/track/"]', '[class*="_contextColumn_"]'];
+	const kinds = ['div[data-test="tracklist-row"]', 'tr[data-test^="tracklist-row"]', "table", 'div[role="row"]', 'div[class*="_tableRow_"]', ".sp-row", "[data-track-id]", 'a[href*="/track/"]', '[class*="_contextColumn_"]'];
 	lines.push(`  in the page: ${kinds.map((kind) => `${kind} ${document.querySelectorAll(`main ${kind}`).length}`).join(", ")}`);
 	const missed = rows.find((row) => row.closest("main") && !rowLayout(row));
 	if (missed) lines.push("", "First row without a place for the meter:", ...ancestry(missed, 3), ...tree(missed, 4));
 	const loose = [...document.querySelectorAll('main a[href*="/track/"]')].find((link) => !link.closest(ROW));
 	if (loose) lines.push("", "First track link outside any known row:", ...ancestry(loose, 8), `  ${describe(loose)}`);
+	const firstTrackRow = rows.find((row) => isTrackRow(row));
+	if (firstTrackRow) lines.push("", `First track row: id ${rowTrackId(firstTrackRow) ?? "NOT FOUND"}, React props: ${propsSummary(firstTrackRow)}`);
 	if (rows[0]) {
 		lines.push("", "First row:", ...ancestry(rows[0], 4), ...tree(rows[0], 3));
 		const root = rows[0].closest('[aria-label="Tracklist"]');
@@ -93,7 +110,7 @@ const report = () => {
 
 	// Album cards
 	const cards = [...document.querySelectorAll(CARD)];
-	lines.push("", `Album cards: ${cards.length}, with a title block: ${cards.filter((card) => cardTextBlock(card)).length}, our meters: ${document.querySelectorAll(`[${MARK}="card"]`).length}, album links on page: ${document.querySelectorAll('a[href*="/album/"]').length}`);
+	lines.push("", `Album cards: ${cards.length}, with a title line: ${cards.filter((card) => cardTitleLine(card)).length}, our meters: ${document.querySelectorAll(`[${MARK}="card"]`).length}, album links on page: ${document.querySelectorAll('a[href*="/album/"]').length}`);
 	for (const card of cards.slice(0, 8)) {
 		const id = cardAlbumId(card);
 		const album = id ? (content.albums[id] as any) : undefined;

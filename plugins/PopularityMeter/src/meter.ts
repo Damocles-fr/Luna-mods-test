@@ -30,6 +30,11 @@ new StyleTag(
 	justify-content: flex-start;
 	overflow: hidden;
 }
+/* In lists built as tables (an artist's top tracks), the cell is a table cell */
+td[${MARK}="cell"], th[${MARK}="header"] {
+	display: table-cell !important;
+	vertical-align: middle !important;
+}
 [${MARK}="header"] {
 	cursor: default !important;
 	white-space: nowrap !important;
@@ -41,7 +46,7 @@ new StyleTag(
 	text-overflow: clip !important;
 	white-space: nowrap !important;
 }
-/* The block holding an album's title and subtitle under its cover: the meter sits on its right, at the height of those lines */
+/* The line of an album's title under its cover: the meter sits on its right, facing the title */
 [${MARK}-text] {
 	position: relative !important;
 	padding-right: 46px !important;

@@ -1,3 +1,4 @@
+import { CARD } from "./albums";
 import { albumTopTrack, artistTopTrack, trackScore } from "./data";
 import { COLUMN_WIDTH, MARK, renderMeter, type Top } from "./meter";
 import { currentPage } from "./page";
@@ -6,13 +7,17 @@ import { storage } from "./storage";
 // TIDAL's track lists: album, playlist, mix, favorites, search (data-test="tracklist-row"), and the other lists that are
 // built as table rows (artist's top tracks and their "View all", suggestions...), as QuickQueue finds them. Plus
 // Sidebar Plus' History rows. Same anchors as other recent Luna plugins (TidalTags, TidalGenres, QuickQueue).
-export const ROW = 'div[data-test="tracklist-row"], div[role="row"], div[class*="_tableRow_"], .sp-row[data-track-id]';
-export const TITLE = '[data-test="table-row-title"], [data-test="table-cell-title"], [class*="_titleCell_"], [class*="_titleText_"]';
-export const ARTIST = '[data-test="track-row-artist"], [class*="_artistColumn_"], [class*="_artistsInTrackCell_"]';
-export const DURATION = '[data-test="duration"], [class*="_timeColumn_"], [class*="_durationColumn_"]';
+export const ROW =
+	'div[data-test="tracklist-row"], tr[data-test^="tracklist-row"], div[role="row"], div[class*="_tableRow_"], .sp-row[data-track-id]';
+export const TITLE =
+	'[data-test="table-row-title"], [data-test="table-cell-title"], [class*="_titleColumn_"], [class*="_titleCell_"], [class*="_titleText_"]';
+export const ARTIST = '[data-test="track-row-artist"], [data-test="table-cell-artist"], [class*="_artistColumn_"], [class*="_artistsInTrackCell_"]';
+export const DURATION = '[data-test="duration"], [data-test="table-cell-duration"], [class*="_timeColumn_"], [class*="_durationColumn_"]';
+// Other cells of a table row, when it has no Artist column: the title goes before them
+const OTHER_CELL = '[class*="_albumColumn_"], [data-test="table-cell-album"]';
 const CONTEXT = '[class*="_contextColumn_"]';
 const TRACK_LINK = 'a[href*="/track/"]';
-const HEADER = '[role="columnheader"]';
+const HEADER = '[role="columnheader"], thead th';
 const OURS = `[${MARK}]`;
 
 const isId = (value: unknown): value is string | number => typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value));
@@ -84,7 +89,12 @@ export const rowLayout = (row: Element): RowLayout | undefined => {
 		const title = row.querySelector(":scope > .sp-main");
 		return title ? { cells: row, title, before: row.querySelector(":scope > .sp-album") ?? undefined } : undefined;
 	}
-	const title = row.querySelector(TITLE) ?? row.querySelector(TRACK_LINK);
+	const albumCell = row instanceof HTMLTableRowElement ? row.querySelector(OTHER_CELL) : null;
+	const title =
+		row.querySelector(TITLE) ??
+		row.querySelector(TRACK_LINK) ??
+		// A table row without a known title cell: the cell before the album's
+		(albumCell ? childOf(row, albumCell)?.previousElementSibling : undefined);
 	if (!title) return undefined;
 	// The artist of a track can also sit under its title, in the same column: that one isn't a column of its own
 	for (const artist of row.querySelectorAll(ARTIST)) {
@@ -96,8 +106,13 @@ export const rowLayout = (row: Element): RowLayout | undefined => {
 		if (!titleCell || !artistCell || titleCell === artistCell) continue;
 		return { cells, title: titleCell, before: titleCell.compareDocumentPosition(artistCell) & Node.DOCUMENT_POSITION_FOLLOWING ? artistCell : undefined };
 	}
-	// No Artist column: right after the title, in the row of cells that also holds the duration or the "…" button
-	for (const other of [row.querySelector(DURATION), row.querySelector(CONTEXT)]) {
+	// Table rows: cells are the row's own children
+	if (row instanceof HTMLTableRowElement) {
+		const titleCell = childOf(row, title);
+		return titleCell ? { cells: row, title: titleCell } : undefined;
+	}
+	// No Artist column: right after the title, in the row of cells that also holds the album, duration or "…" button
+	for (const other of [row.querySelector(OTHER_CELL), row.querySelector(DURATION), row.querySelector(CONTEXT)]) {
 		if (!other || other.contains(title) || title.contains(other)) continue;
 		const cells = commonParent(title, other);
 		const titleCell = cells && childOf(cells, title);
@@ -134,6 +149,8 @@ export const restoreGrids = () => {
 
 // #region Header
 const tracklistRoot = (row: Element) => {
+	const table = row.closest("table");
+	if (table) return table.querySelector(HEADER) ? table : undefined;
 	const labelled = row.closest('[aria-label="Tracklist"]');
 	if (labelled?.querySelector(HEADER)) return labelled;
 	let current = row.parentElement;
@@ -210,6 +227,14 @@ const trackTop = (): Top | undefined => {
 	return undefined;
 };
 
+/** A row of tracks on the page: not a header, not a grid cell of album covers, not the play queue panel or suggestions under a playlist */
+export const isTrackRow = (row: Element) =>
+	!!row.closest("main") &&
+	!row.closest('[data-test="media-table-suggested-items"]') &&
+	!row.querySelector(HEADER) &&
+	!row.querySelector(CARD) &&
+	!row.parentElement?.closest(ROW);
+
 export const removeTrackMeters = () => {
 	document.querySelectorAll(`[${MARK}="cell"], [${MARK}="header"]`).forEach((element) => element.remove());
 	restoreGrids();
@@ -221,16 +246,14 @@ export const updateRows = () => {
 	const top = trackTop();
 	for (const row of document.querySelectorAll(ROW)) {
 		// Only the page's lists (not the play queue panel). Suggested tracks under a playlist aren't part of it, header rows aren't tracks
-		if (!row.closest("main") || row.closest('[data-test="media-table-suggested-items"]') || row.querySelector(HEADER)) continue;
-		// A row inside another row (a table row inside TIDAL's track list row): only the outer one
-		if (row.parentElement?.closest(ROW)) continue;
+		if (!isTrackRow(row)) continue;
 		const layout = rowLayout(row);
 		if (!layout) continue;
 		const id = rowTrackId(row);
 
 		let cell = layout.cells.querySelector<HTMLElement>(`:scope > [${MARK}="cell"]`);
 		if (!cell) {
-			cell = document.createElement("div");
+			cell = document.createElement(layout.cells instanceof HTMLTableRowElement ? "td" : "div");
 			cell.setAttribute(MARK, "cell");
 		}
 		const placed =

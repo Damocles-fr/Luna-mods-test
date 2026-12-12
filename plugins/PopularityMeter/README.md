@@ -3,7 +3,7 @@
 Shows how popular tracks and albums are on TIDAL, with small meters:
 
 - **Track lists**: a **Popularity** column with a meter for each track, between **Title** and **Artist**, the same width on every page. On album and EP pages, playlists, mixes, favorites, an artist's top tracks and their "View all", suggestions, and Sidebar Plus' History.
-- **Album covers**: a meter on the right of each album's title, under its cover. On artist pages (Albums, EPs & Singles, Appears on, Sidebar Plus' Artist Discography), or everywhere if you like.
+- **Album covers**: a meter on the right of each album's title, under its cover, facing the title (the artist line below keeps its whole width). On artist pages (Albums, EPs & Singles, Appears on, Sidebar Plus' Artist Discography), or everywhere if you like.
 - **Hover** a meter to see TIDAL's score out of 100.
 
 The meters take the colour of the text around them, so they follow your theme.

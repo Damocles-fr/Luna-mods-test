@@ -18,17 +18,20 @@ const cardTitle = (card: Element) =>
 	undefined;
 
 /**
- * The block under the cover that holds the album's title and subtitle (artist, or year and type). The meter goes on its
- * right, at the height of those lines, instead of on a line of its own.
+ * The line of the album's title under its cover. The meter goes on its right, facing the title, so a long artist name
+ * on the line below keeps its whole width.
  */
-export const cardTextBlock = (card: Element) => {
+export const cardTitleLine = (card: Element) => {
 	const title = cardTitle(card);
 	if (!title) return undefined;
 	const titleBox = title.closest("div") && card.contains(title.closest("div")) && title.closest("div") !== card ? title.closest("div")! : title;
+	// The block holding the title and subtitle lines (not so far up that it holds the cover too)
 	const block = titleBox.parentElement;
-	// Not so far up that it holds the cover too
-	if (block && block !== card && card.contains(block) && !block.querySelector("img, picture")) return block;
-	return titleBox;
+	const textBlock = block && block !== card && card.contains(block) && !block.querySelector("img, picture") ? block : titleBox;
+	if (textBlock === title) return title;
+	let line: Element = title;
+	while (line.parentElement && line.parentElement !== textBlock) line = line.parentElement;
+	return line.parentElement === textBlock ? line : textBlock;
 };
 
 export const removeAlbumMeters = () => {
@@ -55,7 +58,7 @@ export const updateCards = () => {
 
 	for (const card of document.querySelectorAll(CARD)) {
 		const albumId = cardAlbumId(card);
-		const block = cardTextBlock(card);
+		const block = cardTitleLine(card);
 		let meter = card.querySelector<HTMLElement>(`[${MARK}="card"]`);
 		if (!albumId || !block) {
 			meter?.remove();
