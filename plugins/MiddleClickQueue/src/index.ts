@@ -1,6 +1,7 @@
 import { Messager, Tracer, type LunaUnload } from "@luna/core";
-import { MediaItem, redux } from "@luna/lib";
+import { Album, MediaItem, redux } from "@luna/lib";
 
+import { findTarget, type Target } from "./find";
 import { storage } from "./Settings";
 
 export { Settings } from "./Settings";
@@ -8,152 +9,98 @@ export { Settings } from "./Settings";
 export const { trace } = Tracer("[MiddleClickQueue]");
 export const unloads = new Set<LunaUnload>();
 
-// A track row in any of TIDAL's track lists (album, playlist, search, favourites, mix, artist top tracks...)
-const TRACK_ROW = `[data-test="tracklist-row"], div[role="row"], div[class*="tableRow"]`;
 const MIDDLE_BUTTON = 1;
 // How long TIDAL gets to show its own "Added to queue" message before we show ours
 const TIDAL_MESSAGE_WAIT_MS = 800;
+const ALBUM_LOAD_TIMEOUT_MS = 10_000;
 
-type ItemId = redux.ItemId;
-type Context = { type: string; id?: string };
-
-const getReactFiber = (element: Element): any => {
-  const key = Object.keys(element).find((name) =>
-    name.startsWith("__reactFiber$"),
-  );
-  return key === undefined ? undefined : (element as any)[key];
-};
-
-// A track (or video) has a track number, which albums, playlists and artists don't
-const asTrackId = (value: any): ItemId | undefined => {
-  if (value === null || typeof value !== "object" || !("trackNumber" in value))
-    return undefined;
-  return typeof value.id === "number" || typeof value.id === "string"
-    ? value.id
-    : undefined;
-};
-
-const trackIdFromProps = (props: any): ItemId | undefined =>
-  asTrackId(props.track) ??
-  asTrackId(props.mediaItem?.item) ??
-  asTrackId(props.mediaItem) ??
-  asTrackId(props.item?.item) ??
-  asTrackId(props.item) ??
-  asTrackId(props.data?.track) ??
-  asTrackId(props.row?.original);
-
-const findTrackId = (row: HTMLElement): ItemId | undefined => {
-  const fromAttribute = row.getAttribute("data-track-id");
-  if (fromAttribute) return fromAttribute;
-
-  const trackLink = row.querySelector<HTMLAnchorElement>(`a[href*="/track/"]`);
-  const fromLink = trackLink?.href.match(/\/track\/(\d+)/)?.[1];
-  if (fromLink) return fromLink;
-
-  let fiber = getReactFiber(row);
-  for (let depth = 0; fiber && depth < 30; depth++, fiber = fiber.return) {
-    const id = fiber.memoizedProps && trackIdFromProps(fiber.memoizedProps);
-    if (id !== undefined) return id;
-  }
-  return undefined;
-};
-
-// Where the track list comes from (playlist, album...), passed on to TIDAL like its own "Add to queue" does
-const findContext = (row: HTMLElement): Context => {
-  let fiber = getReactFiber(row);
-  for (let depth = 0; fiber && depth < 10; depth++, fiber = fiber.return) {
-    const props = fiber.memoizedProps;
-    if (typeof props?.contextType === "string" && props.contextType !== "") {
-      return props.contextId == null
-        ? { type: props.contextType }
-        : { type: props.contextType, id: String(props.contextId) };
-    }
-  }
-  return { type: "UNKNOWN" };
-};
-
-const queueUids = () =>
-  new Set(
-    (redux.store.getState().playQueue?.elements ?? []).map(
-      (element: { uid: unknown }) => String(element.uid),
-    ),
-  );
+const queueUids = () => new Set((redux.store.getState().playQueue?.elements ?? []).map((element: { uid: unknown }) => String(element.uid)));
 
 const waitForTidalMessage = () =>
-  new Promise<boolean>((resolve) => {
-    let shown = false;
-    const stop = redux.intercept(
-      [
-        "message/MESSAGE_INFO",
-        "message/MESSAGE_WARN",
-        "message/MESSAGE_ERROR",
-        "message/MEDIA_NOT_PLAYABLE",
-      ],
-      unloads,
-      () => {
-        shown = true;
-      },
-    );
-    setTimeout(() => {
-      stop();
-      resolve(shown);
-    }, TIDAL_MESSAGE_WAIT_MS);
-  });
+	new Promise<boolean>((resolve) => {
+		let shown = false;
+		const stop = redux.intercept(
+			["message/MESSAGE_INFO", "message/MESSAGE_WARN", "message/MESSAGE_ERROR", "message/MEDIA_NOT_PLAYABLE"],
+			unloads,
+			() => {
+				shown = true;
+			},
+		);
+		setTimeout(() => {
+			stop();
+			resolve(shown);
+		}, TIDAL_MESSAGE_WAIT_MS);
+	});
 
-const addToEndOfQueue = async (row: HTMLElement) => {
-  const id = findTrackId(row);
-  if (id === undefined) {
-    trace.warn(
-      "Couldn't find which track this row is, nothing was added",
-      row,
-    );
-    return;
-  }
-  try {
-    // TIDAL only queues tracks it has loaded, the ones on the page usually are
-    if (redux.store.getState().content?.mediaItems?.[String(id)] === undefined)
-      await MediaItem.fromId(id);
-
-    const before = queueUids();
-    const tidalMessage = waitForTidalMessage();
-    redux.actions["playQueue/ADD_MEDIA_ITEMS_TO_QUEUE"]({
-      mediaItemIds: [id],
-      position: "last",
-      sourceContext: findContext(row) as any,
-    });
-
-    const tidalShowedMessage = await tidalMessage;
-    const added = [...queueUids()].some((uid) => !before.has(uid));
-    if (tidalShowedMessage) return;
-    if (!added)
-      Messager.Warn("This track couldn't be added to the queue");
-    else if (storage.notify) Messager.Info("Added to queue");
-  } catch (err) {
-    trace.err.withContext("adding a track to the queue")(err);
-  }
+// TIDAL only queues tracks it has loaded
+const loadTrack = async (id: redux.ItemId): Promise<redux.ItemId[]> => {
+	if (redux.store.getState().content?.mediaItems?.[String(id)] === undefined) await MediaItem.fromId(id);
+	return [id];
 };
 
-const trackRowOf = (event: MouseEvent) => {
-  if (event.button !== MIDDLE_BUTTON || !(event.target instanceof Element))
-    return undefined;
-  return event.target.closest<HTMLElement>(TRACK_ROW) ?? undefined;
+const loadAlbumTracks = async (albumId: redux.ItemId): Promise<redux.ItemId[]> => {
+	try {
+		// The way TIDAL loads an album's tracks itself, which also gets them ready to queue
+		const { mediaItems } = await redux.interceptActionResp(
+			() => redux.actions["content/LOAD_ALL_ALBUM_MEDIA_ITEMS"]({ albumId }),
+			unloads,
+			["content/LOAD_ALL_ALBUM_MEDIA_ITEMS_SUCCESS"],
+			["content/LOAD_ALL_ALBUM_MEDIA_ITEMS_FAIL"],
+			{ timeoutMs: ALBUM_LOAD_TIMEOUT_MS },
+		);
+		return mediaItems.map((mediaItem) => mediaItem.item.id);
+	} catch (err) {
+		trace.warn("TIDAL didn't load the album's tracks, loading them one by one", err);
+		const album = await Album.fromId(albumId);
+		const ids: redux.ItemId[] = [];
+		for (const { item } of (await album?.tMediaItems()) ?? []) ids.push(...(await loadTrack(item.id)));
+		return ids;
+	}
 };
 
-// Stops Windows' middle click autoscroll from starting on a track row
+const addToQueue = async (target: Target) => {
+	try {
+		const mediaItemIds = target.kind === "album" ? await loadAlbumTracks(target.id) : await loadTrack(target.id);
+		if (mediaItemIds.length === 0) return Messager.Warn("Nothing to add to the queue");
+
+		const before = queueUids();
+		const tidalMessage = waitForTidalMessage();
+		redux.actions["playQueue/ADD_MEDIA_ITEMS_TO_QUEUE"]({
+			mediaItemIds,
+			position: storage.position,
+			sourceContext: target.context as any,
+		});
+
+		const tidalShowedMessage = await tidalMessage;
+		const added = [...queueUids()].some((uid) => !before.has(uid));
+		if (tidalShowedMessage) return;
+		if (!added) Messager.Warn(target.kind === "album" ? "This album couldn't be added to the queue" : "This track couldn't be added to the queue");
+		else if (storage.notify) Messager.Info(target.kind === "album" ? `Added ${mediaItemIds.length} tracks to queue` : "Added to queue");
+	} catch (err) {
+		trace.err.withContext(`adding ${target.kind} ${target.id} to the queue`)(err);
+	}
+};
+
+const targetOf = (event: MouseEvent) => {
+	if (event.button !== MIDDLE_BUTTON || !(event.target instanceof Element)) return undefined;
+	return findTarget(event.target);
+};
+
+// Stops Windows' middle click autoscroll from starting on a track or album
 const onMouseDown = (event: MouseEvent) => {
-  if (trackRowOf(event)) event.preventDefault();
+	if (targetOf(event)) event.preventDefault();
 };
 const onAuxClick = (event: MouseEvent) => {
-  const row = trackRowOf(event);
-  if (row === undefined) return;
-  event.preventDefault();
-  event.stopPropagation();
-  addToEndOfQueue(row);
+	const target = targetOf(event);
+	if (target === undefined) return;
+	event.preventDefault();
+	event.stopPropagation();
+	addToQueue(target);
 };
 
 document.addEventListener("mousedown", onMouseDown, true);
 document.addEventListener("auxclick", onAuxClick, true);
 unloads.add(() => {
-  document.removeEventListener("mousedown", onMouseDown, true);
-  document.removeEventListener("auxclick", onAuxClick, true);
+	document.removeEventListener("mousedown", onMouseDown, true);
+	document.removeEventListener("auxclick", onAuxClick, true);
 });

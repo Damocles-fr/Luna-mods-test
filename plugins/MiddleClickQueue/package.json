@@ -1,6 +1,6 @@
 {
 	"name": "@damocles-fr/middle-click-queue",
-	"description": "Middle-click a track in any list (album, playlist, search, favorites…) to add it to the end of the play queue.",
+	"description": "Middle-click a track anywhere in TIDAL (lists, artist pages, feed…) to add it to the play queue, or an album cover to add the whole album. End of queue or right after the current track.",
 	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/MiddleClickQueue",
 	"author": {
 		"name": "Damocles-fr",
