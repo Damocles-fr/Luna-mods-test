@@ -9,11 +9,14 @@ export const storage = await ReactiveStore.getPluginStorage("MiddleClickQueue", 
 	position: "last" as Position,
 	/** Show a notification when TIDAL doesn't show its own */
 	notify: true,
+	/** Copy a report of what's under the mouse on each middle click, to help fix places where it doesn't work */
+	diagnostic: false,
 });
 
 export const Settings = () => {
 	const [position, setPosition] = React.useState(storage.position);
 	const [notify, setNotify] = React.useState(storage.notify);
+	const [diagnostic, setDiagnostic] = React.useState(storage.diagnostic);
 	return (
 		<LunaSettings>
 			<LunaSelectSetting
@@ -30,6 +33,12 @@ export const Settings = () => {
 				desc="Show “Added to queue” when TIDAL doesn't show its own notification"
 				checked={notify}
 				onChange={(_: React.ChangeEvent<HTMLInputElement>, checked?: boolean) => setNotify((storage.notify = checked ?? false))}
+			/>
+			<LunaSwitchSetting
+				title="Diagnostic mode"
+				desc="Each middle click copies a report of what's under the mouse to the clipboard, to share when it doesn't work somewhere"
+				checked={diagnostic}
+				onChange={(_: React.ChangeEvent<HTMLInputElement>, checked?: boolean) => setDiagnostic((storage.diagnostic = checked ?? false))}
 			/>
 		</LunaSettings>
 	);

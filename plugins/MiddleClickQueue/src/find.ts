@@ -7,26 +7,37 @@ export type Target = {
 };
 
 // How far up from the clicked element to look: far enough to leave the cell or image inside a row or card, not so far as to reach the page
-const MAX_ELEMENT_DEPTH = 12;
+export const MAX_ELEMENT_DEPTH = 15;
+// Components between two DOM elements (wrappers, providers...) can be many
+const MAX_COMPONENT_DEPTH = 40;
 
 const isId = (value: unknown): value is redux.ItemId => typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value));
 
-const getReactFiber = (element: Element): any => {
-	const key = Object.keys(element).find((name) => name.startsWith("__reactFiber$"));
+export const getReactFiber = (element: Element): any => {
+	const key = Object.keys(element).find((name) => name.startsWith("__reactFiber$") || name.startsWith("__reactInternalInstance$"));
 	return key === undefined ? undefined : (element as any)[key];
 };
 
-// A track (or video) has a track number, which albums, playlists and artists don't
+const TRACK_TYPES = new Set(["track", "tracks", "video", "videos"]);
+const ALBUM_TYPES = new Set(["album", "albums"]);
+const typeOf = (value: any) => (typeof value?.type === "string" ? value.type.toLowerCase() : undefined);
+
+// A track (or video): typed as one (TIDAL's store and v2 API), or with a track number or an album, which albums, playlists and artists don't have
 const asTrackId = (value: any): redux.ItemId | undefined => {
 	if (value === null || typeof value !== "object") return undefined;
-	if ((value.type === "track" || value.type === "video") && isId(value.item?.id)) return value.item.id;
-	return "trackNumber" in value && isId(value.id) ? value.id : undefined;
+	if (TRACK_TYPES.has(typeOf(value)!) && isId(value.item?.id)) return value.item.id;
+	if (!isId(value.id)) return undefined;
+	if (TRACK_TYPES.has(typeOf(value)!) || "trackNumber" in value || ("album" in value && "duration" in value)) return value.id;
+	return undefined;
 };
 
-// An album has a track count but no track number (playlists have one too, but a uuid as id)
+// An album: typed as one, or with a track count but no track number (playlists have one too, but a uuid as id)
 const asAlbumId = (value: any): redux.ItemId | undefined => {
 	if (value === null || typeof value !== "object") return undefined;
-	return "numberOfTracks" in value && !("trackNumber" in value) && isId(value.id) ? value.id : undefined;
+	if (ALBUM_TYPES.has(typeOf(value)!) && isId(value.item?.id)) return value.item.id;
+	if (!isId(value.id)) return undefined;
+	if (ALBUM_TYPES.has(typeOf(value)!) || ("numberOfTracks" in value && !("trackNumber" in value))) return value.id;
+	return undefined;
 };
 
 const trackIdFromProps = (props: any): redux.ItemId | undefined =>
@@ -40,20 +51,38 @@ const trackIdFromProps = (props: any): redux.ItemId | undefined =>
 	asTrackId(props.data?.track) ??
 	asTrackId(props.data?.item) ??
 	asTrackId(props.row?.original) ??
+	asTrackId(props.entity) ??
+	asTrackId(props.resource) ??
 	(isId(props.trackId) ? props.trackId : undefined) ??
-	(isId(props.mediaItemId) ? props.mediaItemId : undefined);
+	(isId(props.mediaItemId) ? props.mediaItemId : undefined) ??
+	(TRACK_TYPES.has(String(props.itemType ?? props.contentType ?? props.productType).toLowerCase()) && isId(props.itemId ?? props.productId)
+		? (props.itemId ?? props.productId)
+		: undefined);
 
 const albumIdFromProps = (props: any): redux.ItemId | undefined =>
-	asAlbumId(props) ?? asAlbumId(props.album) ?? asAlbumId(props.item) ?? asAlbumId(props.data) ?? asAlbumId(props.data?.item);
+	asAlbumId(props) ??
+	asAlbumId(props.album) ??
+	asAlbumId(props.item) ??
+	asAlbumId(props.item?.item) ??
+	asAlbumId(props.data) ??
+	asAlbumId(props.data?.item) ??
+	asAlbumId(props.entity) ??
+	asAlbumId(props.resource) ??
+	(isId(props.albumId) && props.trackId === undefined ? props.albumId : undefined) ??
+	(ALBUM_TYPES.has(String(props.itemType ?? props.contentType).toLowerCase()) && isId(props.itemId) ? props.itemId : undefined);
 
-/** The React components that rendered `element` (its own fiber up to the next DOM element) */
-function* componentProps(element: Element) {
+/** The React fibers that rendered `element` (its own fiber up to the next DOM element) */
+export function* componentFibers(element: Element) {
 	let fiber = getReactFiber(element);
-	for (let depth = 0; fiber && depth < 15; depth++) {
-		if (fiber.memoizedProps && typeof fiber.memoizedProps === "object") yield fiber.memoizedProps;
+	for (let depth = 0; fiber && depth < MAX_COMPONENT_DEPTH; depth++) {
+		yield fiber;
 		fiber = fiber.return;
 		if (fiber && typeof fiber.type === "string") return; // Reached the parent DOM element
 	}
+}
+
+function* componentProps(element: Element) {
+	for (const fiber of componentFibers(element)) if (fiber.memoizedProps && typeof fiber.memoizedProps === "object") yield fiber.memoizedProps;
 }
 
 const idFromLink = (element: Element, kind: "track" | "album") => {
