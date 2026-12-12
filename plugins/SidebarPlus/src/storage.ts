@@ -46,9 +46,9 @@ export const CATALOG: CatalogPage[] = [
 	{ id: "new-tracks", group: "Suggestions", label: "Suggested New Tracks", path: home("NEW_TRACK_SUGGESTIONS"), icon: "note", desc: "New tracks picked for you" },
 	{ id: "new-albums", group: "Suggestions", label: "Suggested New Albums", path: home("NEW_ALBUM_SUGGESTIONS"), icon: "album", builtIn: true, desc: "New releases picked for you" },
 	{ id: "albums-you-enjoy", group: "Suggestions", label: "Albums You'll Enjoy", path: home("ALBUM_RECOMMENDATIONS"), icon: "album", desc: "Album recommendations" },
-	{ id: "more-albums", group: "Track playing", label: "Artist Discography", path: DISCOGRAPHY_PATH, icon: "artist", desc: "Albums, then EPs and singles, of the artist playing" },
 	{ id: "related-artists", group: "Track playing", label: "Related Artists", path: albumSection("c0296e84-3a6d-475a-9e8a-caf39c2a14c4", "albumId=579984288"), icon: "artists", builtIn: true, follow: true, source: "related artists", desc: "Artists related to the track playing" },
 	{ id: "related-albums", group: "Track playing", label: "Related Albums", path: albumSection("d788041e-3449-4d21-8137-4ae59a70cb3e", "albumId=22582148"), icon: "album", follow: true, source: "related albums", desc: "Albums related to the track playing" },
+	{ id: "more-albums", group: "Track playing", label: "Artist Discography", path: DISCOGRAPHY_PATH, icon: "artist", desc: "Albums, then EPs and singles, of the artist playing" },
 	{ id: "custom-mixes", group: "Playlists & mixes", label: "Custom Mixes", path: home("DAILY_MIXES"), icon: "mix", desc: "Your daily mixes" },
 	{ id: "top-playlists", group: "Playlists & mixes", label: "Your Top Playlists", path: home("MY_PLAYLISTS"), icon: "playlist", desc: "The playlists you play the most" },
 	{ id: "user-playlists", group: "Playlists & mixes", label: "User Playlists You'll Love", path: home("RECOMMENDED_USERS_PLAYLISTS"), icon: "playlist", desc: "Playlists by other TIDAL users, picked for you" },
@@ -104,6 +104,8 @@ export const storage = await ReactiveStore.getPluginStorage("SidebarPlus", {
 	// 0.1.0 had no version: new installs go through the update too, it changes nothing for them
 	shortcutsVersion: 1,
 	hideStudio: true,
+	/** TIDAL's Explore entry */
+	hideExplore: false,
 	hidePurchases: true,
 	renameProfiles: true,
 	/** The whole sidebar's scrollbar hidden (it still scrolls) */

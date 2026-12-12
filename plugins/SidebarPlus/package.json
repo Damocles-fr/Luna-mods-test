@@ -1,6 +1,6 @@
 {
 	"name": "@damocles-fr/sidebar-plus",
-	"version": "0.9.1-beta",
+	"version": "0.9.2-beta",
 	"description": "[Beta] Adds buttons to TIDAL's left sidebar: a play history (this session or all) and shortcuts to hard-to-reach pages (Your Favorite Artists, My Most Listened, Suggested New Albums, Related Artists and Artist Discography of the track playing, and 17 more to add). Also hides Studio and Purchases, renames Profiles to Artists and compacts pages of covers. Each one can be turned off.",
 	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/SidebarPlus",
 	"author": {
