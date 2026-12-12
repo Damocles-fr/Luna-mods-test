@@ -25,7 +25,9 @@ const typeOf = (value: any) => (typeof value?.type === "string" ? value.type.toL
 // A track (or video): typed as one (TIDAL's store and v2 API), or with a track number or an album, which albums, playlists and artists don't have
 const asTrackId = (value: any): redux.ItemId | undefined => {
 	if (value === null || typeof value !== "object") return undefined;
-	if (TRACK_TYPES.has(typeOf(value)!) && isId(value.item?.id)) return value.item.id;
+	// TIDAL's store wraps items as { type, item }, its pages as { type: "TRACK", data }
+	const wrapped = value.item ?? value.data;
+	if (TRACK_TYPES.has(typeOf(value)!) && isId(wrapped?.id)) return wrapped.id;
 	if (!isId(value.id)) return undefined;
 	if (TRACK_TYPES.has(typeOf(value)!) || "trackNumber" in value || ("album" in value && "duration" in value)) return value.id;
 	return undefined;
@@ -34,7 +36,8 @@ const asTrackId = (value: any): redux.ItemId | undefined => {
 // An album: typed as one, or with a track count but no track number (playlists have one too, but a uuid as id)
 const asAlbumId = (value: any): redux.ItemId | undefined => {
 	if (value === null || typeof value !== "object") return undefined;
-	if (ALBUM_TYPES.has(typeOf(value)!) && isId(value.item?.id)) return value.item.id;
+	const wrapped = value.item ?? value.data;
+	if (ALBUM_TYPES.has(typeOf(value)!) && isId(wrapped?.id)) return wrapped.id;
 	if (!isId(value.id)) return undefined;
 	if (ALBUM_TYPES.has(typeOf(value)!) || ("numberOfTracks" in value && !("trackNumber" in value))) return value.id;
 	return undefined;
@@ -47,6 +50,7 @@ const trackIdFromProps = (props: any): redux.ItemId | undefined =>
 	asTrackId(props.mediaItem?.item) ??
 	asTrackId(props.item) ??
 	asTrackId(props.item?.item) ??
+	asTrackId(props.item?.data) ??
 	asTrackId(props.data) ??
 	asTrackId(props.data?.track) ??
 	asTrackId(props.data?.item) ??

@@ -95,34 +95,55 @@ const copyToClipboard = async (text: string) => {
 	}
 };
 
-const middleClickTarget = (event: MouseEvent) => {
-	if (event.button !== MIDDLE_BUTTON || !(event.target instanceof Element)) return undefined;
-	return findTarget(event.target);
-};
+/**
+ * The press decides, the release acts. TIDAL's rows and cards handle the press themselves (selection, drag, navigation),
+ * which can keep the browser's auxclick from ever firing, so the press is taken before TIDAL sees it and the release adds.
+ */
+let pressed: Target | undefined;
+// The browser's own events that follow a handled press (mousedown, mouseup, auxclick...) are swallowed for a moment too
+let swallowUntil = 0;
+const SWALLOW_MS = 1_000;
 
-// On a track or album, TIDAL must not see the middle button: no autoscroll, and cards and links don't open their page
-const swallow = (event: MouseEvent) => {
-	if (middleClickTarget(event) === undefined) return;
+const isMiddle = (event: MouseEvent) => event.button === MIDDLE_BUTTON;
+
+const stop = (event: MouseEvent) => {
 	event.preventDefault();
 	event.stopPropagation();
 };
 
-const onAuxClick = (event: MouseEvent) => {
-	if (event.button !== MIDDLE_BUTTON || !(event.target instanceof Element)) return;
+const onPointerDown = (event: PointerEvent) => {
+	if (!isMiddle(event) || !(event.target instanceof Element)) return;
 	const target = findTarget(event.target);
 	if (storage.diagnostic) {
 		copyToClipboard(diagnose(event.target, target)).then(() => Messager.Info("Middle Click Queue: diagnostic copied to the clipboard"));
 	}
+	pressed = target;
 	if (target === undefined) return;
-	event.preventDefault();
-	event.stopPropagation();
+	swallowUntil = Date.now() + SWALLOW_MS;
+	stop(event);
+};
+
+const onPointerUp = (event: PointerEvent) => {
+	if (!isMiddle(event) || pressed === undefined) return;
+	const target = pressed;
+	pressed = undefined;
+	swallowUntil = Date.now() + SWALLOW_MS;
+	stop(event);
 	addToQueue(target);
 };
 
-const SWALLOWED_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"] as const;
-for (const type of SWALLOWED_EVENTS) document.addEventListener(type, swallow, true);
-document.addEventListener("auxclick", onAuxClick, true);
+// Stops autoscroll, and cards and links opening their page
+const swallowFollowUps = (event: MouseEvent) => {
+	if (isMiddle(event) && Date.now() < swallowUntil) stop(event);
+};
+
+// Listening on window, the first stop of every event, so nothing in TIDAL or other plugins can stop it before us.
+const FOLLOW_UP_EVENTS = ["mousedown", "mouseup", "auxclick", "click"] as const;
+window.addEventListener("pointerdown", onPointerDown, true);
+window.addEventListener("pointerup", onPointerUp, true);
+for (const type of FOLLOW_UP_EVENTS) window.addEventListener(type, swallowFollowUps, true);
 unloads.add(() => {
-	for (const type of SWALLOWED_EVENTS) document.removeEventListener(type, swallow, true);
-	document.removeEventListener("auxclick", onAuxClick, true);
+	window.removeEventListener("pointerdown", onPointerDown, true);
+	window.removeEventListener("pointerup", onPointerUp, true);
+	for (const type of FOLLOW_UP_EVENTS) window.removeEventListener(type, swallowFollowUps, true);
 });
