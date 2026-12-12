@@ -1,0 +1,13 @@
+{
+	"name": "@damocles-fr/fullscreen-button",
+	"version": "0.1.0-beta",
+	"description": "[Beta] A fullscreen button in the player bar (and F11): TIDAL fills the whole screen, over the Windows taskbar, without its top bar. Esc or the button again to leave.",
+	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/FullscreenButton",
+	"author": {
+		"name": "Damocles-fr",
+		"url": "https://github.com/Damocles-fr",
+		"avatarUrl": "https://github.com/Damocles-fr.png"
+	},
+	"exports": "./src/index.ts",
+	"type": "module"
+}

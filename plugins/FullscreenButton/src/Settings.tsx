@@ -1,0 +1,49 @@
+import { LunaSelectItem, LunaSelectSetting, LunaSettings, LunaSwitchSetting } from "@luna/ui";
+import React from "react";
+
+import { placeButton } from "./button";
+import { isFullscreen, setTopBarHidden } from "./fullscreen";
+import { storage, type Position } from "./storage";
+
+type SwitchKey = "showButton" | "f11" | "escape" | "hideTopBar";
+
+export const Settings = () => {
+	const [, refresh] = React.useReducer((count: number) => count + 1, 0);
+	const setSwitch = (key: SwitchKey) => (_: React.ChangeEvent<HTMLInputElement>, checked?: boolean) => {
+		storage[key] = checked ?? false;
+		if (key === "showButton") placeButton();
+		if (key === "hideTopBar") setTopBarHidden(isFullscreen() && storage.hideTopBar);
+		refresh();
+	};
+	return (
+		<LunaSettings>
+			<LunaSwitchSetting
+				title="Button in the player bar"
+				desc="Shows the fullscreen button on the right of the player bar"
+				checked={storage.showButton}
+				onChange={setSwitch("showButton")}
+			/>
+			<LunaSelectSetting
+				title="Button position"
+				desc="Where the button goes among the player bar's buttons"
+				value={storage.position}
+				onChange={(event: { target: { value: unknown } }) => {
+					storage.position = event.target.value as Position;
+					placeButton();
+					refresh();
+				}}
+			>
+				<LunaSelectItem value="end">Right end</LunaSelectItem>
+				<LunaSelectItem value="beforeQueue">Before the play queue button</LunaSelectItem>
+			</LunaSelectSetting>
+			<LunaSwitchSetting title="F11" desc="F11 also turns fullscreen on and off" checked={storage.f11} onChange={setSwitch("f11")} />
+			<LunaSwitchSetting title="Esc" desc="Esc leaves fullscreen" checked={storage.escape} onChange={setSwitch("escape")} />
+			<LunaSwitchSetting
+				title="Hide TIDAL's top bar"
+				desc="In fullscreen, hides the bar at the top (arrows, search, window buttons) so the page uses the whole screen"
+				checked={storage.hideTopBar}
+				onChange={setSwitch("hideTopBar")}
+			/>
+		</LunaSettings>
+	);
+};
