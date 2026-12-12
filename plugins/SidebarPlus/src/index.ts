@@ -5,6 +5,7 @@ import React from "react";
 
 import { DISCOGRAPHY_STYLES, DiscographyPage } from "./DiscographyPage";
 import { startGridPages } from "./gridPages";
+import { layoutPages } from "./pageLayout";
 import { startHistory } from "./history";
 import { HISTORY_STYLES, HistoryPage } from "./HistoryPage";
 import { followedPath, navigate, watchPages } from "./navigation";
@@ -25,7 +26,11 @@ startGridPages(unloads);
 const HISTORY_PAGE = "SidebarPlusHistory";
 const historyPage = Page.register(HISTORY_PAGE, unloads, React.createElement(HistoryPage));
 // Opened by its shortcut (DISCOGRAPHY_PATH), like a TIDAL page
-Page.register(DISCOGRAPHY_PAGE, unloads, React.createElement(DiscographyPage));
+const discographyPage = Page.register(DISCOGRAPHY_PAGE, unloads, React.createElement(DiscographyPage));
+layoutPages(unloads, [
+	{ name: HISTORY_PAGE, page: historyPage },
+	{ name: DISCOGRAPHY_PAGE, page: discographyPage },
+]);
 
 const entries = (): Entry[] => [
 	...(storage.history

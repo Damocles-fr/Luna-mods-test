@@ -120,21 +120,18 @@ export const DiscographyPage = () => {
 	return (
 		<div className="sp-page">
 			<header className="sp-header">
-				<h1>
+				<h1 className="sp-disc-head">
 					{artist ? (
-						<a className="sp-link" href={`/artist/${artist.id}`} onClick={open(`/artist/${artist.id}`)}>
+						<a className="sp-link" href={`/artist/${artist.id}`} onClick={open(`/artist/${artist.id}`)} title="Open the artist's page">
 							{artist.name}
 						</a>
 					) : (
 						"Artist Discography"
 					)}
-				</h1>
-				<div className="sp-meta">Discography of the artist playing: albums, then EPs and singles, newest first.</div>
-				<div className="sp-actions">
-					<button className="sp-btn" onClick={() => void refresh(true)} title="Shows the artist of the track playing now">
-						Refresh
+					<button className="sp-disc-refresh" onClick={() => void refresh(true)} title="Show the artist playing now" aria-label="Show the artist playing now">
+						↻
 					</button>
-				</div>
+				</h1>
 			</header>
 			{state === "nothing" && <div className="sp-empty">Play a track to see its artist's discography.</div>}
 			{state === "error" && <div className="sp-empty">TIDAL didn't send this artist's discography. Refresh to try again.</div>}
@@ -151,7 +148,10 @@ export const DiscographyPage = () => {
 
 export const DISCOGRAPHY_STYLES = `
 .sp-disc-loading { opacity: .5; }
-.sp-disc-section h2 { font-size: 22px; font-weight: 700; margin: 24px 0 12px; }
+.sp-disc-head { display: flex; align-items: center; gap: 10px; }
+.sp-disc-refresh { border: 0; background: transparent; color: inherit; opacity: .45; cursor: pointer; font-size: 20px; line-height: 1; padding: 4px 6px; border-radius: 50%; }
+.sp-disc-refresh:hover { opacity: 1; background: rgba(255,255,255,.1); }
+.sp-disc-section h2 { font-size: 22px; font-weight: 700; margin: 18px 0 12px; }
 .sp-disc-count { font-size: 15px; font-weight: 500; opacity: .5; margin-left: 6px; }
 .sp-disc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px 16px; }
 .sp-disc-card { display: flex; flex-direction: column; min-width: 0; color: inherit; text-decoration: none; }

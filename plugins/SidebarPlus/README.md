@@ -57,17 +57,17 @@ Sidebar entries for TIDAL pages. Their names are written the way TIDAL writes it
 
 ### Suggestions
 
+- **Suggested New Tracks**: new tracks picked for you.
 - ★ **Suggested New Albums**: new releases picked for you.
 - **Albums You'll Enjoy**: album recommendations.
-- **Suggested New Tracks**: new tracks picked for you.
 
 ### Track playing
 
 These pages open for what you're listening to now, not for a fixed album.
 
+- **Artist Discography**: the plugin's own page with the albums, then the EPs and singles, of the artist playing (see below).
 - ★ **Related Artists**: artists related to the track playing.
 - **Related Albums**: albums related to the track playing.
-- **Artist Discography**: the plugin's own page with the albums, then the EPs and singles, of the artist playing (see below).
 
 ### Artist Discography
 
@@ -75,15 +75,9 @@ A page of the plugin, for the artist of the track playing (its first artist):
 
 - **Albums**, then **EPs & Singles**, newest first, with cover, year, kind and number of tracks.
 - Click a release to open it. The artist's name, at the top, opens the artist's page.
-- It shows the artist playing each time it's opened; **Refresh** updates it while it's open.
+- It shows the artist playing each time it's opened; the small **↻** next to the name updates it while it's open.
 
-### Browse
-
-- **Decades**: music by decade.
-- **Genres**: all of TIDAL's genres.
-- **Moods & Activities**: music by mood and activity.
-
-### Playlists, mixes & radio
+### Playlists & mixes
 
 - **Custom Mixes**: your daily mixes.
 - **Your Top Playlists**: the playlists you play the most.
@@ -91,10 +85,16 @@ A page of the plugin, for the artist of the track playing (its first artist):
 - **Essentials to Explore**: essential playlists picked for you.
 - **Popular Playlists**: popular playlists on TIDAL.
 - **Playlists Just Updated**: TIDAL's editorial playlists updated lately.
+
+### Browse
+
+- **Decades**: music by decade.
+- **Genres**: all of TIDAL's genres.
+- **Moods & Activities**: music by mood and activity.
+
+### Radio & more
+
 - **Personal Radio Stations**: radio stations made from your listening.
-
-### Other
-
 - **Uploads for Purchase**: albums uploaded by artists and sold on TIDAL.
 
 ### Long sidebar

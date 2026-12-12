@@ -34,8 +34,8 @@ const albumSection = (module: string, search: string) => `/view/pages/single-mod
 export type CatalogPage = Omit<Shortcut, "enabled"> & { group: string; desc: string; builtIn?: boolean };
 
 /**
- * Every page Sidebar Plus offers, in sidebar order, most useful first: your listening and favorites, suggestions,
- * pages about the track playing, TIDAL's browsing pages (Decades first), then playlists, mixes and radio together.
+ * Every page Sidebar Plus offers, in sidebar order: your listening and favorites, suggestions,
+ * pages about the track playing, playlists and mixes, TIDAL's browsing pages, then radio and the rest.
  * Fixed, so the choice doesn't change from day to day.
  */
 export const CATALOG: CatalogPage[] = [
@@ -43,23 +43,23 @@ export const CATALOG: CatalogPage[] = [
 	{ id: "most-listened", group: "Your listening", label: "My Most Listened", path: home("HISTORY_MIXES"), icon: "chart", builtIn: true, desc: "Your My Most Listened mixes: this month, past months, all time" },
 	{ id: "recently-played", group: "Your listening", label: "Recently Played", path: home("CONTINUE_LISTEN_TO"), icon: "recent", desc: "TIDAL's Recently played shelf (it mixes in suggestions)" },
 	{ id: "forgotten-favorites", group: "Your listening", label: "Your Forgotten Favorites", path: home("FORGOTTEN_FAVORITES"), icon: "history", desc: "Music you loved and haven't played in a while" },
+	{ id: "new-tracks", group: "Suggestions", label: "Suggested New Tracks", path: home("NEW_TRACK_SUGGESTIONS"), icon: "note", desc: "New tracks picked for you" },
 	{ id: "new-albums", group: "Suggestions", label: "Suggested New Albums", path: home("NEW_ALBUM_SUGGESTIONS"), icon: "album", builtIn: true, desc: "New releases picked for you" },
 	{ id: "albums-you-enjoy", group: "Suggestions", label: "Albums You'll Enjoy", path: home("ALBUM_RECOMMENDATIONS"), icon: "album", desc: "Album recommendations" },
-	{ id: "new-tracks", group: "Suggestions", label: "Suggested New Tracks", path: home("NEW_TRACK_SUGGESTIONS"), icon: "note", desc: "New tracks picked for you" },
+	{ id: "more-albums", group: "Track playing", label: "Artist Discography", path: DISCOGRAPHY_PATH, icon: "artist", desc: "Albums, then EPs and singles, of the artist playing" },
 	{ id: "related-artists", group: "Track playing", label: "Related Artists", path: albumSection("c0296e84-3a6d-475a-9e8a-caf39c2a14c4", "albumId=579984288"), icon: "artists", builtIn: true, follow: true, source: "related artists", desc: "Artists related to the track playing" },
 	{ id: "related-albums", group: "Track playing", label: "Related Albums", path: albumSection("d788041e-3449-4d21-8137-4ae59a70cb3e", "albumId=22582148"), icon: "album", follow: true, source: "related albums", desc: "Albums related to the track playing" },
-	{ id: "more-albums", group: "Track playing", label: "Artist Discography", path: DISCOGRAPHY_PATH, icon: "artist", desc: "Albums, then EPs and singles, of the artist playing" },
+	{ id: "custom-mixes", group: "Playlists & mixes", label: "Custom Mixes", path: home("DAILY_MIXES"), icon: "mix", desc: "Your daily mixes" },
+	{ id: "top-playlists", group: "Playlists & mixes", label: "Your Top Playlists", path: home("MY_PLAYLISTS"), icon: "playlist", desc: "The playlists you play the most" },
+	{ id: "user-playlists", group: "Playlists & mixes", label: "User Playlists You'll Love", path: home("RECOMMENDED_USERS_PLAYLISTS"), icon: "playlist", desc: "Playlists by other TIDAL users, picked for you" },
+	{ id: "essentials", group: "Playlists & mixes", label: "Essentials to Explore", path: home("SUGGESTED_ESSENTIAL_PLAYLISTS"), icon: "sparkle", desc: "Essential playlists picked for you" },
+	{ id: "popular-playlists", group: "Playlists & mixes", label: "Popular Playlists", path: home("POPULAR_PLAYLISTS"), icon: "playlist", desc: "Popular playlists on TIDAL" },
+	{ id: "updated-playlists", group: "Playlists & mixes", label: "Playlists Just Updated", path: home("STAFF_PICKS_PAGE_RECENTLY_UPDATED_PLAYLISTS", "?vibe=editorial"), icon: "playlist", desc: "TIDAL's editorial playlists updated lately" },
 	{ id: "decades", group: "Browse", label: "Decades", path: "/view/pages/genre_decades", icon: "link", desc: "Music by decade" },
 	{ id: "genres", group: "Browse", label: "Genres", path: "/view/pages/genre_page", icon: "link", desc: "All of TIDAL's genres" },
 	{ id: "moods", group: "Browse", label: "Moods & Activities", path: "/view/pages/moods_page", icon: "link", desc: "Music by mood and activity" },
-	{ id: "custom-mixes", group: "Playlists, mixes & radio", label: "Custom Mixes", path: home("DAILY_MIXES"), icon: "mix", desc: "Your daily mixes" },
-	{ id: "top-playlists", group: "Playlists, mixes & radio", label: "Your Top Playlists", path: home("MY_PLAYLISTS"), icon: "playlist", desc: "The playlists you play the most" },
-	{ id: "user-playlists", group: "Playlists, mixes & radio", label: "User Playlists You'll Love", path: home("RECOMMENDED_USERS_PLAYLISTS"), icon: "playlist", desc: "Playlists by other TIDAL users, picked for you" },
-	{ id: "essentials", group: "Playlists, mixes & radio", label: "Essentials to Explore", path: home("SUGGESTED_ESSENTIAL_PLAYLISTS"), icon: "sparkle", desc: "Essential playlists picked for you" },
-	{ id: "popular-playlists", group: "Playlists, mixes & radio", label: "Popular Playlists", path: home("POPULAR_PLAYLISTS"), icon: "playlist", desc: "Popular playlists on TIDAL" },
-	{ id: "updated-playlists", group: "Playlists, mixes & radio", label: "Playlists Just Updated", path: home("STAFF_PICKS_PAGE_RECENTLY_UPDATED_PLAYLISTS", "?vibe=editorial"), icon: "playlist", desc: "TIDAL's editorial playlists updated lately" },
-	{ id: "radio-stations", group: "Playlists, mixes & radio", label: "Personal Radio Stations", path: home("SUGGESTED_RADIOS_MIXES"), icon: "radio", desc: "Radio stations made from your listening" },
-	{ id: "uploads-for-purchase", group: "Other", label: "Uploads for Purchase", path: home("UPLOAD_PAGE_PAYGATED_ALBUMS"), icon: "album", desc: "Albums uploaded by artists and sold on TIDAL" },
+	{ id: "radio-stations", group: "Radio & more", label: "Personal Radio Stations", path: home("SUGGESTED_RADIOS_MIXES"), icon: "radio", desc: "Radio stations made from your listening" },
+	{ id: "uploads-for-purchase", group: "Radio & more", label: "Uploads for Purchase", path: home("UPLOAD_PAGE_PAYGATED_ALBUMS"), icon: "album", desc: "Albums uploaded by artists and sold on TIDAL" },
 ];
 
 const toShortcut = ({ group: _group, desc: _desc, builtIn: _builtIn, ...page }: CatalogPage): Shortcut => ({ ...page, enabled: true });

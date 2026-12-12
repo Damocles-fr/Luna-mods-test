@@ -198,8 +198,8 @@ export const HistoryPage = () => {
 };
 
 export const HISTORY_STYLES = `
-.sp-page { padding: 32px 40px 160px; color: #fff; }
-.sp-header h1 { font-size: 40px; font-weight: 700; margin: 0 0 6px; }
+.sp-page { padding: 20px 40px 160px; color: #fff; }
+.sp-header h1 { font-size: 40px; line-height: 1.15; font-weight: 700; margin: 0 0 6px; }
 .sp-meta { opacity: .6; font-size: 14px; }
 .sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px 0 12px; }
 .sp-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.08); }
