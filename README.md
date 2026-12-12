@@ -1,6 +1,7 @@
 # Luna-mods-test
 
-A collection of [TidaLuna](https://github.com/Inrixia/TidaLuna) plugins (mods) for the TIDAL desktop client on Windows, by **Damocles-fr**.
+- A collection of [TidaLuna](https://github.com/Inrixia/TidaLuna) plugins (mods) for the TIDAL desktop client on Windows, by **Damocles-fr**.
+- Each plugin's page has the full list of its features and settings.
 
 ## Install
 
@@ -23,7 +24,6 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 | **[Exclusive Output Switch](plugins/ExclusiveOutputSwitch/README.md)**<br>`@damocles-fr/exclusive-output-switch` | • **One click** in the player bar puts your output in **exclusive mode**, from System Default or from shared mode<br>• A second click takes you back<br>• Any output (AVR, DAC, sound card…), chosen in the settings<br>• Next to TIDAL's Sound output button, or in its place | Beta&nbsp;0.1.0<br>stable&nbsp;store |
 | **[Now Playing Bio](plugins/NowPlayingBio/README.md)**<br>`@damocles-fr/now-playing-bio` | • A **Bio** button in Now Playing, next to Credits<br>• The artist's **biography** and **picture** where the lyrics or credits show, with clickable artists and albums<br>• Follows the track playing, every artist of a track, same look as TIDAL and your theme | Beta&nbsp;0.1.8<br>stable&nbsp;store |
 
-Each plugin's page has the full list of its features and settings.
 
 ## Development
 
