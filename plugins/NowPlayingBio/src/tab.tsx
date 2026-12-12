@@ -123,6 +123,9 @@ const open = async (reason: string) => {
 };
 
 button.addEventListener("click", () => {
+	// Pressed but not showing (another panel took over unseen): show it
+	const hidden = tabState.active ? notShowing() : undefined;
+	if (hidden) close(hidden);
 	if (!tabState.active) return void open("Bio clicked");
 	storage.bioOpen = false;
 	close("Bio clicked again");
@@ -147,12 +150,46 @@ const onTabClick = (event: MouseEvent) => {
 document.addEventListener("click", onTabClick, true);
 unloads.add(() => document.removeEventListener("click", onTabClick, true));
 
-// TIDAL (or a lyrics plugin) shows another panel by itself: Bio steps aside, and still comes back next time if it was left on
-// Not in Luna's action types yet
-const SET_VIEW = "settings/SET_NOW_PLAYING_ACTIVE_VIEW" as unknown as "view/TOGGLE_VISIBILITY";
-redux.intercept(SET_VIEW, unloads, (view: unknown) => {
-	if (tabState.active && view !== "credits") close(`TIDAL switched to ${JSON.stringify(view)}`);
-});
+// TIDAL (or a lyrics plugin) shows another panel by itself: Bio steps aside, and still comes back next time if it was left on.
+// TIDAL's own state says which panel Now Playing shows, whatever changed it.
+const activeView = () => (redux.store.getState() as { settings?: { nowPlayingActiveView?: unknown } }).settings?.nowPlayingActiveView;
+export const viewState = { view: activeView() };
+unloads.add(
+	redux.store.subscribe(() => {
+		const view = activeView();
+		if (view === viewState.view) return;
+		viewState.view = view;
+		logEvent(`TIDAL's panel: ${JSON.stringify(view)}`);
+		if (tabState.active && view !== "credits") close(`TIDAL's panel became ${JSON.stringify(view)}`);
+	}),
+);
+
+const OTHER_PANELS = `[data-test="now-playing-lyrics"], [data-test^="now-playing-"][data-test*="similar"]`;
+const visible = (element: Element) => {
+	const { width, height } = element.getBoundingClientRect();
+	return width > 0 && height > 0;
+};
+
+/** Why Bio is pressed but can't be seen, if it can't */
+export const notShowing = () => {
+	if (!host?.isConnected) return "Bio left the page";
+	const view = activeView();
+	if (view !== "credits") return `TIDAL's panel is ${JSON.stringify(view)}`;
+	const other = [...document.querySelectorAll(OTHER_PANELS)].find((panel) => !host?.contains(panel) && visible(panel));
+	if (other) return `${other.getAttribute("data-test")} shows instead`;
+	if (!visible(host)) return "Bio has no room";
+	return undefined;
+};
+
+// A lyrics plugin may take over seconds after Now Playing opens: check now and then while Bio is pressed
+// (twice in a row, so a panel still sliding in isn't taken for a missing one)
+let misses = 0;
+const watch = setInterval(() => {
+	const reason = tabState.active ? notShowing() : undefined;
+	misses = reason ? misses + 1 : 0;
+	if (reason && misses >= 2) close(reason);
+}, 1000);
+unloads.add(() => clearInterval(watch));
 
 /** Bio is pressed only while it covers a Credits panel that is in the page */
 const sync = (why: string) => {

@@ -1,7 +1,7 @@
 import { playingArtists } from "./artists";
 import { bioState } from "./bio";
 import { storage } from "./storage";
-import { BIO_TEST, CREDITS, CREDITS_PANEL, tabState } from "./tab";
+import { BIO_TEST, CREDITS, CREDITS_PANEL, notShowing, tabState, viewState } from "./tab";
 import { events } from "./unloads";
 
 const MAX_TEXT = 60;
@@ -32,7 +32,8 @@ export const diagnose = () => {
 		"Now Playing Bio diagnostic",
 		`TIDAL: ${navigator.userAgent}`,
 		`Settings: ${JSON.stringify({ ...storage })}`,
-		`Bio showing: ${tabState.active}, pressed classes: ${tabState.pressedClasses.join(" ") || "not learned yet"}`,
+		`Bio pressed: ${tabState.active}${tabState.active ? `, ${notShowing() ?? "showing"}` : ""}, pressed classes: ${tabState.pressedClasses.join(" ") || "not learned yet"}`,
+		`TIDAL's panel: ${JSON.stringify(viewState.view)}`,
 		`Artists playing: ${playingArtists().map((artist) => `${artist.name} (${artist.id}${artist.main ? "" : ", featured"})`).join(", ") || "none"}`,
 		`Last biography: ${bioState.last}`,
 	];
@@ -42,6 +43,9 @@ export const diagnose = () => {
 	if (!credits) lines.push(`  ${CREDITS} not found (open Now Playing first)`);
 	else for (const tab of credits.parentElement?.children ?? []) lines.push(`  ${describeElement(tab)}`);
 	lines.push(`  Bio button in the page: ${document.querySelector(`[data-test="${BIO_TEST}"]`) ? "yes" : "no"}`);
+
+	lines.push("", "Now Playing panels:");
+	for (const panel of document.querySelectorAll(`[data-test^="now-playing-"]`)) lines.push(...ancestry(panel, 3).map((line) => `  ${line}`));
 
 	lines.push("", "Credits panel:");
 	const panel = document.querySelector(CREDITS_PANEL);
