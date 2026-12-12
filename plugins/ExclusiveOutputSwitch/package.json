@@ -1,0 +1,13 @@
+{
+	"name": "@damocles-fr/exclusive-output-switch",
+	"version": "0.1.0-dev",
+	"description": "[Dev] A button in the player bar that puts your audio output in exclusive mode in one click, and back. Works from System Default or from the same output in shared mode.",
+	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/dev/plugins/ExclusiveOutputSwitch",
+	"author": {
+		"name": "Damocles-fr",
+		"url": "https://github.com/Damocles-fr",
+		"avatarUrl": "https://github.com/Damocles-fr.png"
+	},
+	"exports": "./src/index.ts",
+	"type": "module"
+}
