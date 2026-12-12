@@ -8,7 +8,7 @@ Every feature can be switched off in the plugin's settings: **Luna Settings > Pl
 
 - **History**: every track you play, for this session or all time.
 - **Shortcuts**: TIDAL pages that take several clicks to reach, one click away in the sidebar (21 to choose from).
-- **Track playing pages**: Related Artists, Related Albums and More Albums by This Artist, always for the track you're listening to.
+- **Track playing pages**: Related Artists, Related Albums and This Artist's Albums, always for the track you're listening to.
 - **Scrolling sidebar**: with many entries, the whole sidebar scrolls as one block, like a page. Its scrollbar can be hidden.
 - **Clean up**: hide Studio and Purchases, rename Profiles to Artists.
 - **Compact pages**: Your Favorite Artists with 6 artists per row and no frame around their pictures; less space between the rows of the shortcuts' pages of covers.
@@ -59,7 +59,7 @@ Sidebar entries for TIDAL pages. Their names are written the way TIDAL writes it
 
 - ★ **Suggested New Albums**: new releases picked for you.
 - **Albums You'll Enjoy**: album recommendations.
-- **Recommended New Tracks**: new tracks picked for you.
+- **Suggested Tracks**: new tracks picked for you.
 
 ### Track playing
 
@@ -67,7 +67,7 @@ These pages open for what you're listening to now, not for a fixed album.
 
 - ★ **Related Artists**: artists related to the track playing.
 - **Related Albums**: albums related to the track playing.
-- **More Albums by This Artist**: other albums of the artist playing.
+- **This Artist's Albums**: other albums of the artist playing.
 
 ### Browse
 
@@ -115,7 +115,8 @@ TIDAL gives every cell of its grids the height of its tallest kind of card, whic
   - **6 artists per row** by default (**Artists per row**, 3 to 12), the pictures sized to fit;
   - little space between the rows and the artists;
   - no light frame around the pictures.
-- **Pages of covers opened from the shortcuts** (Suggested New Albums, Custom Mixes, Popular Playlists…): less space between the rows. Lists of tracks don't change.
+- **Pages of covers opened from the shortcuts** (Recently Played, Suggested New Albums, Custom Mixes, Popular Playlists…): less space between the rows. Lists of tracks don't change.
+- Wherever artists are mixed with albums and playlists (Recently Played), their pictures are as large as the covers, without the frame.
 
 It changes the look only: the pages show what TIDAL gives them. Settings: **Compact Your Favorite Artists**, **Artists per row**, **Compact grid pages**.
 

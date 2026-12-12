@@ -20,7 +20,7 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 | | Settings | Add at the end of the queue or right after the current track; a notification on each add; a diagnostic mode |
 | **[Sidebar Plus](plugins/SidebarPlus)**<br>`@damocles-fr/sidebar-plus`<br>Testing · dev store | History | Every track played, this session or all time, with Play all, filter and clear |
 | | Shortcuts | Pages TIDAL hides away, one click from the sidebar: Your Favorite Artists, My Most Listened, Suggested New Albums, Related Artists, and 17 more to add |
-| | Track playing pages | Related Artists, Related Albums and More Albums by This Artist open for what you're listening to |
+| | Track playing pages | Related Artists, Related Albums and This Artist's Albums open for what you're listening to |
 | | Scrolling sidebar | The whole sidebar scrolls when there are many entries (scrollbar can be hidden) |
 | | Clean up | Hide Studio and Purchases, rename Profiles to Artists |
 | | Compact pages | Your Favorite Artists with 6 per row; less space between rows on the shortcuts' pages of covers |
