@@ -7,7 +7,7 @@ import { kindOfPage, nativeTitleStyle, openGrid, openList } from "./navigation";
 import { setAlbumSort, setArtistSort, storage, type AlbumSortBy, type ArtistSortBy, type Kind } from "./storage";
 import { createViewToggle } from "./viewToggle";
 
-const ROW_HEIGHT = 60;
+const ROW_HEIGHT = 56;
 /** Rows drawn above and below the screen */
 const OVERSCAN = 12;
 
@@ -150,31 +150,40 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 				</Link>
 				{album.version && <span className="fc-version"> ({album.version})</span>}
 				{album.explicit && <span className="fc-badge">E</span>}
-				{QUALITY.filter(([tag]) => album.tags?.includes(tag)).map(([tag, label]) => (
-					<span key={tag} className="fc-badge fc-quality">
-						{label}
-					</span>
-				))}
 				{album.type && album.type !== "ALBUM" && <span className="fc-type">{album.type === "SINGLE" ? "Single" : album.type}</span>}
 			</div>
-			<div className="fc-sub">
-				{album.artists.map((artist, index) => (
-					<React.Fragment key={`${artist.id}-${index}`}>
-						{index > 0 && ", "}
-						<Link path={`/artist/${artist.id}`}>{artist.name}</Link>
-					</React.Fragment>
-				))}
-			</div>
 		</div>
-		<span className="fc-cell">{yearOf(album.released)}</span>
-		<span className="fc-cell">{album.tracks ?? ""}</span>
-		<span className="fc-cell">{formatDuration(album.duration)}</span>
+		<span className="fc-cell fc-text">
+			{album.artists.map((artist, index) => (
+				<React.Fragment key={`${artist.id}-${index}`}>
+					{index > 0 && ", "}
+					<Link path={`/artist/${artist.id}`}>{artist.name}</Link>
+				</React.Fragment>
+			))}
+		</span>
+		<span className="fc-cell fc-c-label" title={album.label}>
+			{album.label ?? ""}
+		</span>
+		<span className="fc-cell fc-c-quality">
+			{QUALITY.filter(([tag]) => album.tags?.includes(tag)).map(([tag, label]) => (
+				<span key={tag} className="fc-badge fc-quality">
+					{label}
+				</span>
+			))}
+		</span>
+		<span className="fc-cell" title={album.released}>
+			{yearOf(album.released)}
+		</span>
+		<span className="fc-cell fc-c-small">{album.tracks ?? ""}</span>
+		<span className="fc-cell fc-c-small">{formatDuration(album.duration)}</span>
 		<Popularity value={album.popularity} />
 		<span className="fc-cell">{formatAdded(album.added)}</span>
 	</div>
 );
 
-const ArtistRow = ({ artist, top, albums }: { artist: Artist; top: number; albums: number }) => (
+type ArtistStats = { count: number; latest?: Album };
+
+const ArtistRow = ({ artist, top, stats }: { artist: Artist; top: number; stats?: ArtistStats }) => (
 	<div
 		className="fc-row fc-artist-row"
 		style={{ transform: `translateY(${top}px)` }}
@@ -194,8 +203,17 @@ const ArtistRow = ({ artist, top, albums }: { artist: Artist; top: number; album
 				</Link>
 			</div>
 		</div>
+		<span className="fc-cell fc-text fc-c-label">{artist.roles?.join(", ") ?? ""}</span>
+		<span className="fc-cell fc-text">
+			{stats?.latest && (
+				<>
+					<Link path={`/album/${stats.latest.id}`}>{stats.latest.title}</Link>
+					{stats.latest.released && <span className="fc-version"> · {yearOf(stats.latest.released)}</span>}
+				</>
+			)}
+		</span>
 		<span className="fc-cell">
-			{albums > 0 && (
+			{(stats?.count ?? 0) > 0 && (
 				<a
 					className="fc-link"
 					href="#"
@@ -207,7 +225,7 @@ const ArtistRow = ({ artist, top, albums }: { artist: Artist; top: number; album
 						openList("albums");
 					}}
 				>
-					{albums} {albums === 1 ? "album" : "albums"}
+					{stats!.count} {stats!.count === 1 ? "album" : "albums"}
 				</a>
 			)}
 		</span>
@@ -216,39 +234,46 @@ const ArtistRow = ({ artist, top, albums }: { artist: Artist; top: number; album
 	</div>
 );
 
-type Column<T extends string> = { label: string; by?: T };
+type Column<T extends string> = { label: string; by?: T; className?: string };
 
 const ALBUM_SORTS: { by: AlbumSortBy; label: string; desc: boolean }[] = [
-	{ by: "added", label: "Date added", desc: true },
+	{ by: "added", label: "Added", desc: true },
 	{ by: "title", label: "Title", desc: false },
 	{ by: "artist", label: "Artist", desc: false },
+	{ by: "label", label: "Label", desc: false },
 	{ by: "released", label: "Release date", desc: true },
 	{ by: "popularity", label: "Popularity", desc: true },
 	{ by: "length", label: "Length", desc: true },
-	{ by: "tracks", label: "Number of tracks", desc: true },
-	{ by: "quality", label: "Quality (Max, Atmos)", desc: true },
+	{ by: "tracks", label: "Tracks", desc: true },
+	{ by: "quality", label: "Quality", desc: true },
 	{ by: "random", label: "Random", desc: false },
 ];
 const ARTIST_SORTS: { by: ArtistSortBy; label: string; desc: boolean }[] = [
-	{ by: "added", label: "Date added", desc: true },
+	{ by: "added", label: "Added", desc: true },
 	{ by: "name", label: "Name", desc: false },
 	{ by: "popularity", label: "Popularity", desc: true },
-	{ by: "albums", label: "Favorite albums", desc: true },
+	{ by: "albums", label: "Your albums", desc: true },
+	{ by: "latest", label: "Latest album", desc: true },
 	{ by: "random", label: "Random", desc: false },
 ];
 const ALBUM_COLUMNS: Column<AlbumSortBy>[] = [
 	{ label: "" },
 	{ label: "Title", by: "title" },
+	{ label: "Artist", by: "artist" },
+	{ label: "Label", by: "label", className: "fc-c-label" },
+	{ label: "Quality", by: "quality", className: "fc-c-quality" },
 	{ label: "Year", by: "released" },
-	{ label: "Tracks", by: "tracks" },
-	{ label: "Length", by: "length" },
+	{ label: "Tracks", by: "tracks", className: "fc-c-small" },
+	{ label: "Length", by: "length", className: "fc-c-small" },
 	{ label: "Popularity", by: "popularity" },
 	{ label: "Added", by: "added" },
 ];
 const ARTIST_COLUMNS: Column<ArtistSortBy>[] = [
 	{ label: "" },
 	{ label: "Name", by: "name" },
-	{ label: "Your albums", by: "albums" },
+	{ label: "Credited as", className: "fc-c-label" },
+	{ label: "Latest of your albums", by: "latest" },
+	{ label: "Albums", by: "albums" },
 	{ label: "Popularity", by: "popularity" },
 	{ label: "Added", by: "added" },
 ];
@@ -285,6 +310,9 @@ const compareAlbums = (by: AlbumSortBy, seed: number) => {
 			return (a: Album, b: Album) => (a.duration ?? 0) - (b.duration ?? 0) || byTitle(a, b);
 		case "tracks":
 			return (a: Album, b: Album) => (a.tracks ?? 0) - (b.tracks ?? 0) || (a.duration ?? 0) - (b.duration ?? 0);
+		case "label":
+			// Albums without a label last
+			return (a: Album, b: Album) => (a.label ? 0 : 1) - (b.label ? 0 : 1) || collator.compare(a.label ?? "", b.label ?? "") || byArtist(a, b);
 		case "quality":
 			return (a: Album, b: Album) => qualityRank(a) - qualityRank(b) || b.added - a.added;
 		case "random":
@@ -293,14 +321,17 @@ const compareAlbums = (by: AlbumSortBy, seed: number) => {
 			return (a: Album, b: Album) => a.added - b.added;
 	}
 };
-const compareArtists = (by: ArtistSortBy, seed: number, albumCounts: Map<number, number>) => {
+const compareArtists = (by: ArtistSortBy, seed: number, stats: Map<number, ArtistStats>) => {
 	switch (by) {
 		case "name":
 			return (a: Artist, b: Artist) => collator.compare(a.name, b.name);
 		case "popularity":
 			return (a: Artist, b: Artist) => (a.popularity ?? 0) - (b.popularity ?? 0) || collator.compare(a.name, b.name);
 		case "albums":
-			return (a: Artist, b: Artist) => (albumCounts.get(a.id) ?? 0) - (albumCounts.get(b.id) ?? 0) || collator.compare(b.name, a.name);
+			return (a: Artist, b: Artist) => (stats.get(a.id)?.count ?? 0) - (stats.get(b.id)?.count ?? 0) || collator.compare(b.name, a.name);
+		case "latest":
+			return (a: Artist, b: Artist) =>
+				(stats.get(a.id)?.latest?.released ?? "").localeCompare(stats.get(b.id)?.latest?.released ?? "") || collator.compare(b.name, a.name);
 		case "random":
 			return (a: Artist, b: Artist) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed);
 		default:
@@ -400,11 +431,18 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 
 	const indexed = React.useMemo(() => items.map((item) => ({ item, text: searchText(item) })), [items]);
 
-	const albumCounts = React.useMemo(() => {
-		const counts = new Map<number, number>();
+	// Each artist's favorite albums: how many, and the latest released
+	const artistStats = React.useMemo(() => {
+		const stats = new Map<number, ArtistStats>();
 		if (kind === "artists")
-			for (const album of albumsLoaded.items) for (const artist of album.artists) counts.set(artist.id, (counts.get(artist.id) ?? 0) + 1);
-		return counts;
+			for (const album of albumsLoaded.items)
+				for (const artist of album.artists) {
+					const known = stats.get(artist.id) ?? { count: 0 };
+					known.count++;
+					if (!known.latest || (album.released ?? "") > (known.latest.released ?? "")) known.latest = album;
+					stats.set(artist.id, known);
+				}
+		return stats;
 	}, [kind, albumsLoaded.items]);
 
 	const typeCounts = React.useMemo(() => {
@@ -418,11 +456,11 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 		let shown = indexed.filter(({ text }) => words.every((word) => text.includes(word))).map(({ item }) => item);
 		if (kind === "albums" && artistFilter) shown = shown.filter((item) => (item as Album).artists.some((artist) => artist.id === artistFilter.id));
 		if (kind === "albums" && albumType !== "all") shown = shown.filter((item) => ((item as Album).type ?? "ALBUM") === albumType);
-		const compare = kind === "albums" ? compareAlbums(albumSort.by, seed) : compareArtists(artistSort.by, seed, albumCounts);
+		const compare = kind === "albums" ? compareAlbums(albumSort.by, seed) : compareArtists(artistSort.by, seed, artistStats);
 		shown.sort(compare as (a: Album | Artist, b: Album | Artist) => number);
 		if (sort.desc) shown.reverse();
 		return shown;
-	}, [indexed, query, kind, albumType, albumSort, artistSort, sort.desc, seed, albumCounts, artistFilter]);
+	}, [indexed, query, kind, albumType, albumSort, artistSort, sort.desc, seed, artistStats, artistFilter]);
 
 	// Back to the top of the list when it's sorted or filtered again
 	React.useEffect(() => {
@@ -436,7 +474,7 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 	const setSort = (by: string, desc?: boolean) => {
 		// Random again: a new order
 		if (by === "random") setSeed(Math.floor(Math.random() * 2 ** 31));
-		const nextDesc = desc ?? (sort.by === by ? !sort.desc : (sorts.find((option) => option.by === by)?.desc ?? false));
+		const nextDesc = by === "random" ? false : (desc ?? (sort.by === by ? !sort.desc : (sorts.find((option) => option.by === by)?.desc ?? false)));
 		if (kind === "albums") saveAlbumSort({ by: by as AlbumSortBy, desc: nextDesc }, (value) => setAlbumSort(value.by, value.desc));
 		else saveArtistSort({ by: by as ArtistSortBy, desc: nextDesc }, (value) => setArtistSort(value.by, value.desc));
 	};
@@ -482,29 +520,28 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 						{artistFilter.name} <span aria-hidden="true">✕</span>
 					</button>
 				)}
-				<label className="fc-sort">
-					<span>Sort</span>
-					<select value={sort.by} onChange={(event) => setSort(event.target.value, sorts.find((option) => option.by === event.target.value)?.desc)}>
-						{sorts.map((option) => (
-							<option key={option.by} value={option.by}>
+				<div className="fc-tabs fc-sorts" role="group" aria-label="Sort">
+					{sorts.map((option) => {
+						const on = option.by === sort.by;
+						return (
+							<button
+								key={option.by}
+								className={on ? "fc-tab fc-on" : "fc-tab"}
+								onClick={() => setSort(option.by)}
+								title={
+									option.by === "random"
+										? "Random order: click again to shuffle again"
+										: on
+											? "Click to reverse the order"
+											: `Sort by ${option.label.toLowerCase()}`
+								}
+							>
 								{option.label}
-							</option>
-						))}
-					</select>
-				</label>
-				{sort.by === "random" ? (
-					<button className="fc-btn fc-icon-btn" onClick={() => setSort("random", false)} title="Shuffle again">
-						⤮
-					</button>
-				) : (
-					<button
-						className="fc-btn fc-icon-btn"
-						onClick={() => setSort(sort.by, !sort.desc)}
-						title={sort.desc ? "Descending: click for ascending" : "Ascending: click for descending"}
-					>
-						{sort.desc ? "↓" : "↑"}
-					</button>
-				)}
+								{on && <span className="fc-arrow">{option.by === "random" ? " ⤮" : sort.desc ? " ↓" : " ↑"}</span>}
+							</button>
+						);
+					})}
+				</div>
 				{kind === "albums" && (
 					<div className="fc-tabs">
 						{TYPES.filter((type) => type.value === "all" || (typeCounts[type.value] ?? 0) > 0).map((type) => (
@@ -522,7 +559,11 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 
 			<div className={`fc-columns ${kind === "albums" ? "fc-album-row" : "fc-artist-row"}`}>
 				{columns.map((column, index) => (
-					<span key={index} className={column.by ? "fc-col fc-sortable" : "fc-col"} onClick={() => column.by && setSort(column.by)}>
+					<span
+						key={index}
+						className={`${column.by ? "fc-col fc-sortable" : "fc-col"}${column.className ? ` ${column.className}` : ""}`}
+						onClick={() => column.by && setSort(column.by)}
+					>
 						{column.label}
 						{column.by && column.by === sort.by ? (sort.desc ? " ↓" : " ↑") : ""}
 					</span>
@@ -538,7 +579,7 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 					return kind === "albums" ? (
 						<AlbumRow key={item.id} album={item as Album} top={position} />
 					) : (
-						<ArtistRow key={item.id} artist={item as Artist} top={position} albums={albumCounts.get(item.id) ?? 0} />
+						<ArtistRow key={item.id} artist={item as Artist} top={position} stats={artistStats.get(item.id)} />
 					);
 				})}
 			</div>
@@ -566,17 +607,26 @@ export const STYLES = `
 .fc-filter { border: 0; outline: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; color: inherit; background: rgba(255,255,255,.08); width: 260px; }
 .fc-filter:focus { background: rgba(255,255,255,.14); }
 .fc-filter::placeholder { color: inherit; opacity: .5; }
-.fc-sort { display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: .9; }
-.fc-sort select { border: 0; outline: 0; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; color: inherit; background: rgba(255,255,255,.08); cursor: pointer; }
-.fc-sort option { background: #1c1c1f; color: #fff; }
+.fc-sorts { flex-wrap: wrap; }
+.fc-arrow { opacity: .8; }
 .fc-btn { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; color: inherit; background: rgba(255,255,255,.08); cursor: pointer; white-space: nowrap; }
 .fc-btn:hover:not(:disabled) { background: rgba(255,255,255,.16); }
 .fc-chip { background: rgba(255,255,255,.16); padding: 8px 14px; }
 .fc-chip span { opacity: .6; margin-left: 4px; }
 .fc-icon-btn { padding: 8px 12px; min-width: 36px; }
 .fc-empty { opacity: .6; padding: 40px 0; }
-.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 48px 56px 72px 88px 110px; align-items: center; gap: 14px; }
-.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 96px 88px 110px; align-items: center; gap: 14px; }
+.fc-page { container-type: inline-size; }
+.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1.5fr) minmax(0, 1.2fr) 64px 44px 56px 64px 92px 100px; align-items: center; gap: 14px; }
+.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 1.6fr) 96px 92px 100px; align-items: center; gap: 14px; }
+@container (max-width: 1100px) {
+	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.4fr) 64px 44px 56px 64px 92px 100px; }
+	.fc-artist-row { grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1.6fr) 96px 92px 100px; }
+	.fc-c-label { display: none !important; }
+}
+@container (max-width: 850px) {
+	.fc-album-row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.4fr) 44px 92px 100px; }
+	.fc-c-label, .fc-c-quality, .fc-c-small { display: none !important; }
+}
 .fc-columns { padding: 10px 10px 8px; margin-top: 8px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .55; user-select: none; }
 .fc-col { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-sortable { cursor: pointer; }
@@ -592,14 +642,17 @@ export const STYLES = `
 .fc-play { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; border-radius: 3px; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; }
 .fc-row:hover .fc-play { display: flex; }
 .fc-main { min-width: 0; }
-.fc-title, .fc-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-title { font-size: 14px; }
 .fc-strong { font-weight: 500; }
 .fc-version { opacity: .6; }
-.fc-sub { font-size: 13px; opacity: .65; margin-top: 2px; }
 .fc-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 3px; font-size: 10px; font-weight: 700; line-height: 15px; vertical-align: 1px; background: rgba(255,255,255,.18); }
 .fc-quality { background: rgba(255,214,0,.2); color: #ffd600; }
 .fc-type { margin-left: 8px; font-size: 12px; opacity: .5; }
+.fc-cell.fc-text { opacity: .8; }
+.fc-text .fc-version { opacity: .8; }
+.fc-c-quality .fc-badge:first-child { margin-left: 0; }
+.fc-cell.fc-c-quality { opacity: 1; }
 .fc-cell { font-size: 13px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .fc-pop { height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); }
 .fc-pop-bar { display: block; height: 100%; border-radius: 2px; background: currentColor; }
