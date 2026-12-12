@@ -1,7 +1,9 @@
 import { redux } from "@luna/lib";
 
 import { loadLog, snapshot, tidalFavoriteCount } from "./favorites";
-import { navLog } from "./navigation";
+import { nativePageState, navLog } from "./navigation";
+import { pageLayoutState } from "./pageLayout";
+import { nativeToggleState } from "./viewToggle";
 import { storage, type Kind } from "./storage";
 
 const MAX_TEXT = 60;
@@ -55,8 +57,12 @@ export const diagnose = () => {
 		"",
 		`## Links to Collection pages (${links.length})`,
 		...links.slice(0, 12).flatMap((link) => [...ancestry(link), ""]),
-		"## TIDAL's grid page (when it's open)",
-		...[...document.querySelectorAll(`[data-test-page-name], main [data-test]`)].slice(0, 30).map(describeElement),
+		"## Plugin's page in TIDAL's window",
+		...pageLayoutState.lines,
+		"",
+		"## TIDAL's grid page (last time it was shown)",
+		`List / Grid switch: ${nativeToggleState.line}`,
+		...nativePageState.lines,
 	];
 	const report = lines.join("\n");
 	return report.length > MAX_REPORT ? `${report.slice(0, MAX_REPORT)}\n…` : report;

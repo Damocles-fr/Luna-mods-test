@@ -1,7 +1,8 @@
 import { type LunaUnloads } from "@luna/core";
-import { redux, safeTimeout } from "@luna/lib";
+import { redux, safeInterval, safeTimeout } from "@luna/lib";
 
 import { listMode, setListMode, type Kind } from "./storage";
+import { createViewToggle, placeOnNative } from "./viewToggle";
 
 /** The plugin's two pages, opened as /not-found?<name> like every Luna page */
 export const PAGES: Record<Kind, string> = { albums: "FastCollectionAlbums", artists: "FastCollectionArtists" };
@@ -38,26 +39,58 @@ export const openGrid = (kind: Kind) => {
 	redux.actions["router/PUSH"]({ pathname: nativePath(kind), search: "", replace: false });
 };
 
-const TOGGLE_ID = "fast-collection-list-toggle";
+const TOGGLE_ID = "fast-collection-view-toggle";
 
-/** A "List view" button on TIDAL's grid pages, to switch back */
+/** What TIDAL's grid page looked like the last time it was shown, for the diagnostic report */
+export const nativePageState = { lines: ["TIDAL's grid not shown yet"] };
+/** Font of TIDAL's page title, so the plugin's title looks the same */
+export const nativeTitleStyle: Partial<Record<"fontSize" | "fontWeight" | "fontFamily" | "letterSpacing" | "lineHeight", string>> = {};
+const snapshotNative = () => {
+	const main = document.querySelector<HTMLElement>("main#main, main");
+	if (!main || kindOfPath(location.pathname) === undefined) return;
+	const lines = [`${location.pathname}: main padding-top ${getComputedStyle(main).paddingTop}`];
+	const heading = main.querySelector("h1");
+	if (heading) {
+		const style = getComputedStyle(heading);
+		Object.assign(nativeTitleStyle, {
+			fontSize: style.fontSize,
+			fontWeight: style.fontWeight,
+			fontFamily: style.fontFamily,
+			letterSpacing: style.letterSpacing,
+			lineHeight: style.lineHeight,
+		});
+		lines.push(`  title font: ${style.fontSize} ${style.fontWeight} ${style.fontFamily.slice(0, 40)}, line-height ${style.lineHeight}`);
+	}
+	for (const element of [...main.querySelectorAll("h1, h2, [data-test], button")].slice(0, 25)) {
+		const box = element.getBoundingClientRect();
+		const test = element.getAttribute("data-test");
+		const text = element.childElementCount === 0 || /^H[12]$/.test(element.tagName) ? (element.textContent ?? "").trim().slice(0, 40) : "";
+		lines.push(
+			`  <${element.tagName.toLowerCase()}${test ? ` data-test="${test}"` : ""} class="${String(element.className).slice(0, 50)}">${text ? ` "${text}"` : ""} at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}`,
+		);
+	}
+	nativePageState.lines = lines;
+};
+
+/** The List / Grid switch on TIDAL's grid pages, next to their title like on the plugin's page */
 const updateToggle = () => {
 	const kind = kindOfPath(location.pathname);
-	let button = document.getElementById(TOGGLE_ID) as HTMLButtonElement | null;
-	if (kind === undefined || listMode(kind)) return button?.remove();
-	if (button === null) {
-		button = document.createElement("button");
-		button.id = TOGGLE_ID;
-		button.className = "fc-list-toggle";
-		button.innerHTML = `<span aria-hidden="true">☰</span> List view`;
-		button.title = "Show this page as Fast Collection's list";
-		document.body.append(button);
+	let toggle = document.getElementById(TOGGLE_ID);
+	if (kind === undefined || listMode(kind)) return toggle?.remove();
+	if (toggle?.getAttribute("data-kind") !== kind) {
+		toggle?.remove();
+		toggle = createViewToggle("grid", () => {
+			setListMode(kind, true);
+			document.getElementById(TOGGLE_ID)?.remove();
+			openList(kind, true);
+		});
+		toggle.id = TOGGLE_ID;
+		toggle.setAttribute("data-kind", kind);
+		toggle.style.position = "fixed";
+		toggle.style.zIndex = "20";
+		document.body.append(toggle);
 	}
-	button.onclick = () => {
-		setListMode(kind, true);
-		button?.remove();
-		openList(kind, true);
-	};
+	placeOnNative(toggle);
 };
 
 export const startNavigation = (unloads: LunaUnloads) => {
@@ -96,7 +129,25 @@ export const startNavigation = (unloads: LunaUnloads) => {
 			safeTimeout(unloads, () => openList(kind, true));
 		}
 		safeTimeout(unloads, updateToggle, 50);
+		safeTimeout(unloads, snapshotNative, 2_000);
 	});
+
+	// Follow TIDAL's title while its page scrolls or draws
+	let frame = 0;
+	const follow = () => {
+		if (frame === 0 && document.getElementById(TOGGLE_ID))
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				updateToggle();
+			});
+	};
+	document.addEventListener("scroll", follow, { capture: true, passive: true });
+	window.addEventListener("resize", follow);
+	unloads.add(() => {
+		document.removeEventListener("scroll", follow, { capture: true });
+		window.removeEventListener("resize", follow);
+	});
+	safeInterval(unloads, updateToggle, 500);
 
 	const kind = kindOfPath(location.pathname);
 	if (kind !== undefined && listMode(kind)) openList(kind, true);

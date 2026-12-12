@@ -19,7 +19,7 @@ export const Settings = () => {
 		<>
 			<LunaSettings
 				title="Views"
-				desc="Collection pages opened as a fast list instead of TIDAL's grid. The Grid view / List view buttons on the pages switch these too."
+				desc="Collection pages opened as a fast list instead of TIDAL's grid. The List / Grid switch next to the pages' titles changes these too."
 			>
 				<LunaSwitchSetting title="Albums as a list" checked={storage.albumsList} onChange={setList("albums")} />
 				<LunaSwitchSetting title="Artists as a list" checked={storage.artistsList} onChange={setList("artists")} />
@@ -37,7 +37,7 @@ export const Settings = () => {
 			<LunaSettings title="Diagnostic">
 				<LunaButtonSetting
 					title="Copy a diagnostic report"
-					desc="Copies what the plugin sees (lists loaded, pages opened, TIDAL's Collection links) to the clipboard, to share when something doesn't work"
+					desc="Copies what the plugin sees (lists loaded, pages opened, where the pages and the switch sit, TIDAL's Collection links) to the clipboard, to share when something doesn't work"
 					onClick={async () => {
 						await copyToClipboard(diagnose());
 						Messager.Info("Fast Collection: diagnostic copied to the clipboard");

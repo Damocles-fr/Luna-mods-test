@@ -3,8 +3,9 @@ import React from "react";
 
 import { imageUrl, navigate, openMenu, playAlbum } from "./actions";
 import { ensure, snapshot, subscribe, type Album, type Artist } from "./favorites";
-import { kindOfPage, openGrid, openList } from "./navigation";
+import { kindOfPage, nativeTitleStyle, openGrid, openList } from "./navigation";
 import { setAlbumSort, setArtistSort, storage, type AlbumSortBy, type ArtistSortBy, type Kind } from "./storage";
+import { createViewToggle } from "./viewToggle";
 
 const ROW_HEIGHT = 60;
 /** Rows drawn above and below the screen */
@@ -25,6 +26,10 @@ const formatDuration = (seconds?: number) => {
 };
 const formatAdded = (at: number) => (at ? new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 const yearOf = (released?: string) => released?.slice(0, 4) ?? "";
+
+/** Albums opened from an artist's row show that artist's albums */
+type ArtistFilter = { id: number; name: string };
+let pendingArtist: ArtistFilter | undefined;
 
 /** The rows on screen, the rest of the list being empty space: thousands of favorites scroll as fast as a few */
 const useVisibleRange = (list: React.RefObject<HTMLDivElement | null>, count: number) => {
@@ -96,10 +101,22 @@ const Image = ({ id, size, round }: { id?: string; size: number; round?: boolean
 	);
 };
 
+const Popularity = ({ value }: { value?: number }) =>
+	value === undefined ? (
+		<span className="fc-cell" />
+	) : (
+		<span className="fc-cell fc-pop" title={`Popularity ${value} / 100`}>
+			<span className="fc-pop-bar" style={{ width: `${Math.max(4, Math.min(100, value))}%` }} />
+		</span>
+	);
+
 const QUALITY: [string, string][] = [
 	["DOLBY_ATMOS", "Atmos"],
 	["HIRES_LOSSLESS", "Max"],
 ];
+/** Max first, then lossless, then the rest; Dolby Atmos before stereo */
+const qualityRank = (album: Album) =>
+	(album.tags?.includes("HIRES_LOSSLESS") ? 4 : album.tags?.includes("LOSSLESS") ? 2 : 0) + (album.tags?.includes("DOLBY_ATMOS") ? 1 : 0);
 
 const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 	<div
@@ -150,13 +167,14 @@ const AlbumRow = ({ album, top }: { album: Album; top: number }) => (
 			</div>
 		</div>
 		<span className="fc-cell">{yearOf(album.released)}</span>
-		<span className="fc-cell">{album.tracks !== undefined ? `${album.tracks} ${album.tracks === 1 ? "track" : "tracks"}` : ""}</span>
+		<span className="fc-cell">{album.tracks ?? ""}</span>
 		<span className="fc-cell">{formatDuration(album.duration)}</span>
+		<Popularity value={album.popularity} />
 		<span className="fc-cell">{formatAdded(album.added)}</span>
 	</div>
 );
 
-const ArtistRow = ({ artist, top }: { artist: Artist; top: number }) => (
+const ArtistRow = ({ artist, top, albums }: { artist: Artist; top: number; albums: number }) => (
 	<div
 		className="fc-row fc-artist-row"
 		style={{ transform: `translateY(${top}px)` }}
@@ -176,12 +194,29 @@ const ArtistRow = ({ artist, top }: { artist: Artist; top: number }) => (
 				</Link>
 			</div>
 		</div>
-		<span className="fc-cell">{artist.popularity ?? ""}</span>
+		<span className="fc-cell">
+			{albums > 0 && (
+				<a
+					className="fc-link"
+					href="#"
+					title="Show these albums in your favorite albums"
+					onClick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						pendingArtist = { id: artist.id, name: artist.name };
+						openList("albums");
+					}}
+				>
+					{albums} {albums === 1 ? "album" : "albums"}
+				</a>
+			)}
+		</span>
+		<Popularity value={artist.popularity} />
 		<span className="fc-cell">{formatAdded(artist.added)}</span>
 	</div>
 );
 
-type Column<T extends string> = { label: string; by?: T; className?: string };
+type Column<T extends string> = { label: string; by?: T };
 
 const ALBUM_SORTS: { by: AlbumSortBy; label: string; desc: boolean }[] = [
 	{ by: "added", label: "Date added", desc: true },
@@ -190,23 +225,30 @@ const ALBUM_SORTS: { by: AlbumSortBy; label: string; desc: boolean }[] = [
 	{ by: "released", label: "Release date", desc: true },
 	{ by: "popularity", label: "Popularity", desc: true },
 	{ by: "length", label: "Length", desc: true },
+	{ by: "tracks", label: "Number of tracks", desc: true },
+	{ by: "quality", label: "Quality (Max, Atmos)", desc: true },
+	{ by: "random", label: "Random", desc: false },
 ];
 const ARTIST_SORTS: { by: ArtistSortBy; label: string; desc: boolean }[] = [
 	{ by: "added", label: "Date added", desc: true },
 	{ by: "name", label: "Name", desc: false },
 	{ by: "popularity", label: "Popularity", desc: true },
+	{ by: "albums", label: "Favorite albums", desc: true },
+	{ by: "random", label: "Random", desc: false },
 ];
 const ALBUM_COLUMNS: Column<AlbumSortBy>[] = [
 	{ label: "" },
 	{ label: "Title", by: "title" },
 	{ label: "Year", by: "released" },
-	{ label: "Tracks" },
+	{ label: "Tracks", by: "tracks" },
 	{ label: "Length", by: "length" },
+	{ label: "Popularity", by: "popularity" },
 	{ label: "Added", by: "added" },
 ];
 const ARTIST_COLUMNS: Column<ArtistSortBy>[] = [
 	{ label: "" },
 	{ label: "Name", by: "name" },
+	{ label: "Your albums", by: "albums" },
 	{ label: "Popularity", by: "popularity" },
 	{ label: "Added", by: "added" },
 ];
@@ -218,7 +260,15 @@ const TYPES: { value: string; label: string }[] = [
 	{ value: "SINGLE", label: "Singles" },
 ];
 
-const compareAlbums = (by: AlbumSortBy) => {
+/** Same order for the same seed, a new one each time Random is picked */
+const shuffleKey = (id: number, seed: number) => {
+	let hash = (id ^ seed) >>> 0;
+	hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+	hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+	return (hash ^ (hash >>> 16)) >>> 0;
+};
+
+const compareAlbums = (by: AlbumSortBy, seed: number) => {
 	const byTitle = (a: Album, b: Album) => collator.compare(a.title, b.title);
 	const byArtist = (a: Album, b: Album) => collator.compare(a.artists[0]?.name ?? "", b.artists[0]?.name ?? "");
 	switch (by) {
@@ -233,16 +283,26 @@ const compareAlbums = (by: AlbumSortBy) => {
 			return (a: Album, b: Album) => (a.popularity ?? 0) - (b.popularity ?? 0) || byTitle(a, b);
 		case "length":
 			return (a: Album, b: Album) => (a.duration ?? 0) - (b.duration ?? 0) || byTitle(a, b);
+		case "tracks":
+			return (a: Album, b: Album) => (a.tracks ?? 0) - (b.tracks ?? 0) || (a.duration ?? 0) - (b.duration ?? 0);
+		case "quality":
+			return (a: Album, b: Album) => qualityRank(a) - qualityRank(b) || b.added - a.added;
+		case "random":
+			return (a: Album, b: Album) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed);
 		default:
 			return (a: Album, b: Album) => a.added - b.added;
 	}
 };
-const compareArtists = (by: ArtistSortBy) => {
+const compareArtists = (by: ArtistSortBy, seed: number, albumCounts: Map<number, number>) => {
 	switch (by) {
 		case "name":
 			return (a: Artist, b: Artist) => collator.compare(a.name, b.name);
 		case "popularity":
 			return (a: Artist, b: Artist) => (a.popularity ?? 0) - (b.popularity ?? 0) || collator.compare(a.name, b.name);
+		case "albums":
+			return (a: Artist, b: Artist) => (albumCounts.get(a.id) ?? 0) - (albumCounts.get(b.id) ?? 0) || collator.compare(b.name, a.name);
+		case "random":
+			return (a: Artist, b: Artist) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed);
 		default:
 			return (a: Artist, b: Artist) => a.added - b.added;
 	}
@@ -253,22 +313,84 @@ const searchText = (item: Album | Artist) =>
 		? fold(`${item.title} ${item.version ?? ""} ${item.artists.map((artist) => artist.name).join(" ")} ${yearOf(item.released)}`)
 		: fold(item.name);
 
+/** The List / Grid switch, the same element as on TIDAL's page */
+const ViewToggle = ({ kind }: { kind: Kind }) => {
+	const slot = React.useRef<HTMLSpanElement>(null);
+	React.useLayoutEffect(() => {
+		const toggle = createViewToggle("list", () => openGrid(kind));
+		slot.current?.append(toggle);
+		return () => toggle.remove();
+	}, [kind]);
+	return <span ref={slot} style={{ display: "inline-flex", flex: "none" }} />;
+};
+
+const RefreshIcon = ({ loading, onClick }: { loading: boolean; onClick: () => void }) => (
+	<span
+		role="button"
+		tabIndex={0}
+		className={loading ? "fc-refresh fc-spinning" : "fc-refresh"}
+		onClick={() => !loading && onClick()}
+		onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && !loading && onClick()}
+		title={loading ? "Loading…" : "Load the list from TIDAL again"}
+		aria-label="Refresh"
+		style={{
+			display: "inline-flex",
+			alignItems: "center",
+			justifyContent: "center",
+			width: "22px",
+			height: "22px",
+			margin: "0 0 0 6px",
+			padding: 0,
+			borderRadius: "50%",
+			verticalAlign: "middle",
+			cursor: "pointer",
+		}}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true" style={{ display: "block", position: "static", margin: 0, width: "14px", height: "14px" }}>
+			<path
+				d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="2.4"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	</span>
+);
+
 export const CollectionPage = ({ kind }: { kind: Kind }) => {
 	const loaded = useFavorites(kind);
+	// Artists show how many of their albums are in the favorites
+	const albumsLoaded = useFavorites("albums");
 	const [query, setQuery] = React.useState("");
+	const [artistFilter, setArtistFilter] = React.useState<ArtistFilter>();
+	const [seed, setSeed] = React.useState(() => Math.floor(Math.random() * 2 ** 31));
 	const [albumSort, saveAlbumSort] = useStorage(() => ({ ...storage.albumSort }));
 	const [artistSort, saveArtistSort] = useStorage(() => ({ ...storage.artistSort }));
 	const [albumType, saveAlbumType] = useStorage(() => String(storage.albumType));
 	const top = React.useRef<HTMLDivElement>(null);
+	const title = React.useRef<HTMLHeadingElement>(null);
 	const list = React.useRef<HTMLDivElement>(null);
-	const filterInput = React.useRef<HTMLInputElement>(null);
 
 	// Load when opened, and again when it's opened later (the page stays mounted between visits)
 	React.useEffect(() => {
-		ensure(kind);
+		const opened = () => {
+			ensure(kind);
+			if (kind === "artists") ensure("albums");
+			if (kind === "albums" && pendingArtist !== undefined) {
+				setArtistFilter(pendingArtist);
+				setQuery("");
+				saveAlbumType("all", (value) => (storage.albumType = value));
+				pendingArtist = undefined;
+			}
+			// The title in TIDAL's own style, when its page was seen
+			if (title.current && nativeTitleStyle.fontSize) Object.assign(title.current.style, nativeTitleStyle);
+		};
+		opened();
 		const unloads = new Set<() => void>();
 		redux.intercept("router/NAVIGATED", unloads, ({ search }) => {
-			if (kindOfPage(search) === kind) ensure(kind);
+			if (kindOfPage(search) === kind) opened();
 		});
 		return () => unloads.forEach((unload) => unload());
 	}, [kind]);
@@ -277,6 +399,13 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 	const items = loaded.items as (Album | Artist)[];
 
 	const indexed = React.useMemo(() => items.map((item) => ({ item, text: searchText(item) })), [items]);
+
+	const albumCounts = React.useMemo(() => {
+		const counts = new Map<number, number>();
+		if (kind === "artists")
+			for (const album of albumsLoaded.items) for (const artist of album.artists) counts.set(artist.id, (counts.get(artist.id) ?? 0) + 1);
+		return counts;
+	}, [kind, albumsLoaded.items]);
 
 	const typeCounts = React.useMemo(() => {
 		const counts: Record<string, number> = { all: items.length };
@@ -287,24 +416,27 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 	const visible = React.useMemo(() => {
 		const words = fold(query).split(/\s+/).filter(Boolean);
 		let shown = indexed.filter(({ text }) => words.every((word) => text.includes(word))).map(({ item }) => item);
+		if (kind === "albums" && artistFilter) shown = shown.filter((item) => (item as Album).artists.some((artist) => artist.id === artistFilter.id));
 		if (kind === "albums" && albumType !== "all") shown = shown.filter((item) => ((item as Album).type ?? "ALBUM") === albumType);
-		const compare = kind === "albums" ? compareAlbums(albumSort.by) : compareArtists(artistSort.by);
+		const compare = kind === "albums" ? compareAlbums(albumSort.by, seed) : compareArtists(artistSort.by, seed, albumCounts);
 		shown.sort(compare as (a: Album | Artist, b: Album | Artist) => number);
 		if (sort.desc) shown.reverse();
 		return shown;
-	}, [indexed, query, kind, albumType, albumSort, artistSort, sort.desc]);
+	}, [indexed, query, kind, albumType, albumSort, artistSort, sort.desc, seed, albumCounts, artistFilter]);
 
 	// Back to the top of the list when it's sorted or filtered again
 	React.useEffect(() => {
 		const element = top.current;
 		if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView({ block: "start" });
-	}, [query, albumType, albumSort, artistSort]);
+	}, [query, albumType, albumSort, artistSort, seed, artistFilter]);
 
 	const range = useVisibleRange(list, visible.length);
 
+	const sorts = kind === "albums" ? ALBUM_SORTS : ARTIST_SORTS;
 	const setSort = (by: string, desc?: boolean) => {
-		const options = kind === "albums" ? ALBUM_SORTS : ARTIST_SORTS;
-		const nextDesc = desc ?? (sort.by === by ? !sort.desc : (options.find((option) => option.by === by)?.desc ?? false));
+		// Random again: a new order
+		if (by === "random") setSeed(Math.floor(Math.random() * 2 ** 31));
+		const nextDesc = desc ?? (sort.by === by ? !sort.desc : (sorts.find((option) => option.by === by)?.desc ?? false));
 		if (kind === "albums") saveAlbumSort({ by: by as AlbumSortBy, desc: nextDesc }, (value) => setAlbumSort(value.by, value.desc));
 		else saveArtistSort({ by: by as ArtistSortBy, desc: nextDesc }, (value) => setArtistSort(value.by, value.desc));
 	};
@@ -315,48 +447,28 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 
 	return (
 		<div className="fc-page" ref={top}>
-			<header className="fc-header">
-				<div className="fc-heading">
-					<h1>{kind === "albums" ? "Albums" : "Artists"}</h1>
-					<div className="fc-tabs" role="tablist">
-						{(["albums", "artists"] as Kind[]).map((other) => (
-							<button
-								key={other}
-								role="tab"
-								aria-selected={other === kind}
-								className={other === kind ? "fc-tab fc-on" : "fc-tab"}
-								onClick={() => other !== kind && openList(other)}
-							>
-								{other === "albums" ? "Albums" : "Artists"}
-							</button>
-						))}
-					</div>
-					<span className="fc-spacer" />
-					<button className="fc-btn" disabled={loaded.loading} onClick={() => ensure(kind, true)} title="Load the list from TIDAL again">
-						{loaded.loading ? "Loading…" : "↻ Refresh"}
-					</button>
-					<button className="fc-btn" onClick={() => openGrid(kind)} title="Show TIDAL's own page (a List view button brings this list back)">
-						▦ Grid view
-					</button>
-				</div>
-				<div className="fc-meta">
-					{visible.length !== total ? `${number.format(visible.length)} of ${number.format(total)} ${noun}` : `${number.format(total)} ${noun}`}
-					{loaded.loading && <span> · Loading{loaded.total ? ` ${number.format(loaded.total)}` : ""}…</span>}
-					{loaded.error && (
-						<span className="fc-error">
-							{" "}
-							· Couldn't load ({loaded.error}).{" "}
-							<button className="fc-text-btn" onClick={() => ensure(kind, true)}>
-								Retry
-							</button>
-						</span>
-					)}
-				</div>
+			<header className="fc-header" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 20px", margin: 0, padding: 0 }}>
+				<h1 ref={title} style={{ margin: 0, padding: 0, flex: "0 1 auto", width: "auto", minWidth: 0 }}>
+					{kind === "albums" ? "Albums" : "Artists"}
+				</h1>
+				<ViewToggle kind={kind} />
 			</header>
+			<div className="fc-meta">
+				{visible.length !== total ? `${number.format(visible.length)} of ${number.format(total)} ${noun}` : `${number.format(total)} ${noun}`}
+				<RefreshIcon loading={loaded.loading} onClick={() => ensure(kind, true)} />
+				{loaded.error && (
+					<span className="fc-error">
+						{" "}
+						Couldn't load ({loaded.error}).{" "}
+						<button className="fc-text-btn" onClick={() => ensure(kind, true)}>
+							Retry
+						</button>
+					</span>
+				)}
+			</div>
 
 			<div className="fc-toolbar">
 				<input
-					ref={filterInput}
 					className="fc-filter"
 					placeholder={kind === "albums" ? "Filter by title, artist or year" : "Filter by name"}
 					value={query}
@@ -365,30 +477,36 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 						if (event.key === "Escape") setQuery("");
 					}}
 				/>
+				{artistFilter && (
+					<button className="fc-btn fc-chip" onClick={() => setArtistFilter(undefined)} title="Show all albums">
+						{artistFilter.name} <span aria-hidden="true">✕</span>
+					</button>
+				)}
 				<label className="fc-sort">
 					<span>Sort</span>
-					<select
-						value={sort.by}
-						onChange={(event) =>
-							setSort(event.target.value, (kind === "albums" ? ALBUM_SORTS : ARTIST_SORTS).find((option) => option.by === event.target.value)?.desc)
-						}
-					>
-						{(kind === "albums" ? ALBUM_SORTS : ARTIST_SORTS).map((option) => (
+					<select value={sort.by} onChange={(event) => setSort(event.target.value, sorts.find((option) => option.by === event.target.value)?.desc)}>
+						{sorts.map((option) => (
 							<option key={option.by} value={option.by}>
 								{option.label}
 							</option>
 						))}
 					</select>
 				</label>
-				<button
-					className="fc-btn fc-icon-btn"
-					onClick={() => setSort(sort.by, !sort.desc)}
-					title={sort.desc ? "Descending: click for ascending" : "Ascending: click for descending"}
-				>
-					{sort.desc ? "↓" : "↑"}
-				</button>
+				{sort.by === "random" ? (
+					<button className="fc-btn fc-icon-btn" onClick={() => setSort("random", false)} title="Shuffle again">
+						⤮
+					</button>
+				) : (
+					<button
+						className="fc-btn fc-icon-btn"
+						onClick={() => setSort(sort.by, !sort.desc)}
+						title={sort.desc ? "Descending: click for ascending" : "Ascending: click for descending"}
+					>
+						{sort.desc ? "↓" : "↑"}
+					</button>
+				)}
 				{kind === "albums" && (
-					<div className="fc-tabs fc-types">
+					<div className="fc-tabs">
 						{TYPES.filter((type) => type.value === "all" || (typeCounts[type.value] ?? 0) > 0).map((type) => (
 							<button
 								key={type.value}
@@ -420,7 +538,7 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 					return kind === "albums" ? (
 						<AlbumRow key={item.id} album={item as Album} top={position} />
 					) : (
-						<ArtistRow key={item.id} artist={item as Artist} top={position} />
+						<ArtistRow key={item.id} artist={item as Artist} top={position} albums={albumCounts.get(item.id) ?? 0} />
 					);
 				})}
 			</div>
@@ -428,43 +546,49 @@ export const CollectionPage = ({ kind }: { kind: Kind }) => {
 	);
 };
 
+// Colors are see-through whites over whatever is behind (TIDAL's background or a theme's), text keeps the page's color
 export const STYLES = `
-.fc-page { padding: 32px 40px 160px; color: #fff; }
-.fc-heading { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
-.fc-heading .fc-btn + .fc-btn { margin-left: -10px; }
-.fc-header h1 { font-size: 40px; font-weight: 700; margin: 0; }
-.fc-meta { opacity: .6; font-size: 14px; margin-top: 6px; }
-.fc-error { color: #ff8080; opacity: 1; }
+.fc-page { padding: 16px 40px 160px; color: inherit; }
+.fc-header h1 { font-size: 40px; font-weight: 700; line-height: 1.15; }
+.fc-meta { display: flex; align-items: center; flex-wrap: wrap; opacity: .6; font-size: 14px; margin-top: 6px; min-height: 22px; }
+.fc-refresh { opacity: .7; }
+.fc-refresh:hover, .fc-refresh:focus-visible { opacity: 1; background: rgba(255,255,255,.12); outline: none; }
+.fc-spinning svg { animation: fc-spin 1s linear infinite; }
+@keyframes fc-spin { to { transform: rotate(360deg); } }
+.fc-error { color: #ff8080; }
 .fc-text-btn { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-.fc-toolbar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px -12px 0; padding: 12px; background: rgba(16,16,18,.92); backdrop-filter: blur(12px); border-radius: 0 0 8px 8px; }
+.fc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; padding: 0; background: transparent; }
 .fc-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.08); }
-.fc-tab { border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.7); background: transparent; cursor: pointer; white-space: nowrap; }
-.fc-tab:hover { color: #fff; }
-.fc-tab.fc-on { background: rgba(255,255,255,.9); color: #000; }
+.fc-tab { border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 600; color: inherit; opacity: .7; background: transparent; cursor: pointer; white-space: nowrap; }
+.fc-tab:hover { opacity: 1; }
+.fc-tab.fc-on { background: rgba(255,255,255,.16); opacity: 1; }
 .fc-count { opacity: .6; font-weight: 500; }
-.fc-filter { border: 0; outline: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.08); width: 260px; }
+.fc-filter { border: 0; outline: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; color: inherit; background: rgba(255,255,255,.08); width: 260px; }
 .fc-filter:focus { background: rgba(255,255,255,.14); }
+.fc-filter::placeholder { color: inherit; opacity: .5; }
 .fc-sort { display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: .9; }
-.fc-sort select { border: 0; outline: 0; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.08); cursor: pointer; }
+.fc-sort select { border: 0; outline: 0; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; color: inherit; background: rgba(255,255,255,.08); cursor: pointer; }
 .fc-sort option { background: #1c1c1f; color: #fff; }
-.fc-btn { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); cursor: pointer; white-space: nowrap; }
-.fc-btn:hover:not(:disabled) { background: rgba(255,255,255,.18); }
-.fc-btn:disabled { opacity: .4; cursor: default; }
-.fc-icon-btn { padding: 9px 12px; min-width: 36px; }
-.fc-spacer { flex: 1; }
+.fc-btn { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; color: inherit; background: rgba(255,255,255,.08); cursor: pointer; white-space: nowrap; }
+.fc-btn:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+.fc-chip { background: rgba(255,255,255,.16); padding: 8px 14px; }
+.fc-chip span { opacity: .6; margin-left: 4px; }
+.fc-icon-btn { padding: 8px 12px; min-width: 36px; }
 .fc-empty { opacity: .6; padding: 40px 0; }
-.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 52px 80px 72px 110px; align-items: center; gap: 14px; }
-.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 120px 110px; align-items: center; gap: 14px; }
-.fc-columns { padding: 10px 10px 8px; margin-top: 4px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .55; user-select: none; }
+.fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 48px 56px 72px 88px 110px; align-items: center; gap: 14px; }
+.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 96px 88px 110px; align-items: center; gap: 14px; }
+.fc-columns { padding: 10px 10px 8px; margin-top: 8px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .55; user-select: none; }
+.fc-col { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-sortable { cursor: pointer; }
-.fc-sortable:hover { opacity: 1; color: #fff; }
+.fc-sortable:hover { opacity: 1; }
 .fc-list { position: relative; contain: strict; width: 100%; }
 .fc-row { position: absolute; left: 0; right: 0; top: 0; height: ${ROW_HEIGHT}px; padding: 0 10px; border-radius: 6px; cursor: pointer; user-select: none; contain: layout paint; }
 .fc-row:hover { background: rgba(255,255,255,.08); }
-.fc-image { width: 44px; height: 44px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.08); color: rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; flex: none; }
+.fc-image { width: 44px; height: 44px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; flex: none; }
+.fc-image > span { opacity: .4; }
 .fc-image img { width: 100%; height: 100%; object-fit: cover; }
 .fc-round { border-radius: 50%; }
-.fc-cover { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.fc-cover { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .fc-play { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; border-radius: 3px; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; }
 .fc-row:hover .fc-play { display: flex; }
 .fc-main { min-width: 0; }
@@ -477,8 +601,9 @@ export const STYLES = `
 .fc-quality { background: rgba(255,214,0,.2); color: #ffd600; }
 .fc-type { margin-left: 8px; font-size: 12px; opacity: .5; }
 .fc-cell { font-size: 13px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.fc-pop { height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); }
+.fc-pop-bar { display: block; height: 100%; border-radius: 2px; background: currentColor; }
 .fc-link { color: inherit; text-decoration: none; }
 .fc-link:hover { text-decoration: underline; }
-.fc-list-toggle { position: fixed; right: 28px; bottom: 120px; z-index: 50; border: 0; border-radius: 999px; padding: 10px 18px; font: inherit; font-size: 14px; font-weight: 600; color: #000; background: rgba(255,255,255,.92); box-shadow: 0 4px 16px rgba(0,0,0,.4); cursor: pointer; }
-.fc-list-toggle:hover { background: #fff; }
+.fc-view-toggle .fc-view:hover { opacity: 1 !important; }
 `;
