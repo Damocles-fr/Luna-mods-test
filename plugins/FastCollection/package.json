@@ -1,0 +1,13 @@
+{
+	"name": "@damocles-fr/fast-collection",
+	"version": "0.6.0-beta",
+	"description": "[Beta] Your favorite Albums and Artists as a fast list instead of TIDAL's slow grid: everything loaded at once (thousands of albums), sort by popularity, year, label, quality and more, filter as you type. TIDAL's own grid made denser, Collection links in the sidebar reordered.",
+	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/main/plugins/FastCollection",
+	"author": {
+		"name": "Damocles-fr",
+		"url": "https://github.com/Damocles-fr",
+		"avatarUrl": "https://github.com/Damocles-fr.png"
+	},
+	"exports": "./src/index.ts",
+	"type": "module"
+}
