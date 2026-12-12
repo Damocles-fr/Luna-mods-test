@@ -1,0 +1,104 @@
+import { redux } from "@luna/lib";
+
+import { CARD, cardAlbumId, metaLine } from "./albums";
+import { albumTopTrack, artistTopAlbum, artistTopTrack, stats } from "./data";
+import { MARK } from "./meter";
+import { currentPage } from "./page";
+import { storage } from "./storage";
+import { ARTIST, DURATION, ROW, rowLayout, rowTrackId, TITLE } from "./tracks";
+import { events } from "./unloads";
+
+const MAX_TEXT = 50;
+const short = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text);
+
+const describe = (element: Element) => {
+	const attributes = [...element.attributes]
+		.filter(({ name }) => ["class", "role", "title"].includes(name) || name.startsWith("data-") || name.startsWith("aria-"))
+		.filter(({ name }) => name !== "data-pm-key")
+		.map(({ name, value }) => `${name}="${short(value)}"`);
+	const { width, height } = element.getBoundingClientRect();
+	const style = getComputedStyle(element);
+	const layout = style.display.includes("grid")
+		? ` grid(${short(style.gridTemplateColumns)})`
+		: style.display.includes("flex")
+			? ` flex(${style.flexDirection})`
+			: ` ${style.display}`;
+	const own = [...element.childNodes]
+		.filter((node) => node.nodeType === Node.TEXT_NODE)
+		.map((node) => node.textContent?.trim())
+		.join(" ")
+		.trim();
+	return `<${element.tagName.toLowerCase()}${attributes.length ? " " + attributes.join(" ") : ""}> ${Math.round(width)}x${Math.round(height)}${layout}${own ? ` "${short(own)}"` : ""}`;
+};
+
+/** An element and its children, a few levels down */
+const tree = (element: Element, depth: number, indent = "  "): string[] => {
+	const lines = [`${indent}${describe(element)}`];
+	if (depth > 0) for (const child of [...element.children].slice(0, 12)) lines.push(...tree(child, depth - 1, indent + "  "));
+	return lines;
+};
+
+const ancestry = (element: Element, levels: number) => {
+	const lines: string[] = [];
+	for (let current = element.parentElement, level = 1; current && level <= levels; current = current.parentElement, level++)
+		lines.push(`  ${"↑".repeat(level)} ${describe(current)}`);
+	return lines;
+};
+
+/** What the plugin sees of the track list and album covers, to share when something doesn't work */
+export const diagnose = () => {
+	const state = redux.store.getState();
+	const content = state.content;
+	const page = currentPage();
+	const lines = [
+		"Popularity Meter diagnostic",
+		`TIDAL: ${navigator.userAgent}`,
+		`Settings: ${JSON.stringify({ ...storage })}`,
+		`Page: ${page.path} (album ${page.albumId ?? "-"}, artist ${page.artistId ?? "-"})`,
+		`Store: ${Object.keys(content.mediaItems ?? {}).length} tracks/videos, ${Object.keys(content.albums ?? {}).length} albums, country ${state.session?.countryCode}`,
+		`Top on this page: album's track ${page.albumId ? albumTopTrack(page.albumId) : "-"}, artist's track ${page.artistId ? artistTopTrack(page.artistId) : "-"}, artist's album ${page.artistId ? artistTopAlbum(page.artistId) : "-"}`,
+		`Lookups: ${JSON.stringify(stats)}`,
+	];
+
+	if (page.albumId) {
+		const album = content.albums[page.albumId] as any;
+		lines.push(`This album: ${album ? `"${short(album.title)}" popularity ${album.popularity} (${album.type})` : "not in the store"}`);
+	}
+
+	// Track list
+	const rows = [...document.querySelectorAll(ROW)];
+	lines.push("", `Track rows: ${rows.length} (with data-track-id: ${rows.filter((row) => row.hasAttribute("data-track-id")).length}), our cells: ${document.querySelectorAll(`[${MARK}="cell"]`).length}, our headers: ${document.querySelectorAll(`[${MARK}="header"]`).length}`);
+	for (const row of rows.slice(0, 8)) {
+		const id = rowTrackId(row);
+		const item = id ? (content.mediaItems[id]?.item as any) : undefined;
+		const layout = rowLayout(row);
+		lines.push(
+			`  #${id ?? "?"} "${short(item?.title ?? row.querySelector(TITLE)?.textContent ?? "")}" popularity ${item?.popularity ?? "not in store"} | layout: ${layout ? (layout.before ? "before Artist" : "after Title") : "NOT FOUND"} | title ${!!row.querySelector(TITLE)}, artist ${row.querySelectorAll(ARTIST).length}, duration ${!!row.querySelector(DURATION)}`,
+		);
+	}
+	if (rows[0]) {
+		lines.push("", "First row:", ...ancestry(rows[0], 4), ...tree(rows[0], 3));
+		const root = rows[0].closest('[aria-label="Tracklist"]');
+		lines.push("", `Tracklist root: ${root ? describe(root) : "no [aria-label=Tracklist]"}`);
+	}
+	const headers = [...document.querySelectorAll('[role="columnheader"]')];
+	lines.push("", `Column headers: ${headers.length}`);
+	if (headers[0]?.parentElement) lines.push(...tree(headers[0].parentElement, 2));
+
+	// Album cards
+	const cards = [...document.querySelectorAll(CARD)];
+	lines.push("", `Album cards: ${cards.length}, with year line: ${cards.filter((card) => metaLine(card)).length}, our meters: ${document.querySelectorAll(`[${MARK}="card"]`).length}, album links on page: ${document.querySelectorAll('a[href*="/album/"]').length}`);
+	for (const card of cards.slice(0, 8)) {
+		const id = cardAlbumId(card);
+		const album = id ? (content.albums[id] as any) : undefined;
+		lines.push(`  #${id ?? "?"} "${short(album?.title ?? "")}" popularity ${album?.popularity ?? "not in store"}, artist ${album?.artist?.id ?? "?"}`);
+	}
+	if (cards[0]) lines.push("", "First card:", ...tree(cards[0], 4));
+	else {
+		const link = document.querySelector('main a[href*="/album/"]');
+		if (link) lines.push("", "No album card found. First album link:", ...ancestry(link, 6), `  ${describe(link)}`);
+	}
+
+	lines.push("", "Recent events:", ...(events.length ? events.map((event) => `  ${event}`) : ["  none"]));
+	return lines.join("\n");
+};
