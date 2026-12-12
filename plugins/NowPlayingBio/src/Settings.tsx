@@ -23,6 +23,7 @@ export const Settings = () => {
 					<LunaSelectItem value="small">Small</LunaSelectItem>
 					<LunaSelectItem value="normal">Normal</LunaSelectItem>
 					<LunaSelectItem value="large">Large</LunaSelectItem>
+					<LunaSelectItem value="xlarge">Extra large</LunaSelectItem>
 				</LunaSelectSetting>
 				<LunaSwitchSetting
 					title="Artist picture"
@@ -35,7 +36,7 @@ export const Settings = () => {
 				/>
 				<LunaSwitchSetting
 					title="Remember Bio"
-					desc="When you leave Now Playing on Bio, it opens on Bio again (otherwise TIDAL opens it on Credits)"
+					desc="When you leave Now Playing on Bio, it opens on Bio again"
 					checked={storage.rememberBio}
 					onChange={(_: React.ChangeEvent<HTMLInputElement>, checked?: boolean) => {
 						storage.rememberBio = checked ?? false;

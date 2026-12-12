@@ -68,6 +68,9 @@ const coverPanel = (panel: HTMLElement) => {
 	panel.style.setProperty("display", "none", "important");
 	panel.setAttribute(HIDDEN_ATTR, "");
 	if (host.previousElementSibling !== panel) panel.after(host);
+	setPressed(button, true);
+	const creditsButton = credits();
+	if (creditsButton) setPressed(creditsButton, false);
 };
 
 const showPanel = (panel: HTMLElement) => {
@@ -111,8 +114,6 @@ const open = async (reason: string) => {
 		host.className = PANEL_CLASS;
 		host.style.cssText = "height:100%;width:100%;min-height:0;";
 		coverPanel(panel);
-		setPressed(creditsButton, false);
-		setPressed(button, true);
 		root = createRoot(host);
 		root.render(<BioPanel />);
 		logEvent(`opened: ${reason}`);
@@ -128,54 +129,62 @@ button.addEventListener("click", () => {
 	credits()?.click(); // closes the borrowed panel, as a second click on a TIDAL tab does
 });
 
-// Credits clicked while Bio covers it: Credits is already open underneath, so show it instead of letting TIDAL close it
+const TIDAL_TABS = `[data-test^="toggle-"]:not([data-test="${BIO_TEST}"])`;
+
+// A click on one of TIDAL's tabs: you chose another panel, so Now Playing won't come back on Bio.
+// Credits clicked while Bio covers it: Credits is already open underneath, so show it instead of letting TIDAL close it.
 const onTabClick = (event: MouseEvent) => {
-	if (!tabState.active || !event.isTrusted) return;
-	const tab = (event.target as Element | null)?.closest?.(CREDITS);
+	if (!event.isTrusted) return;
+	const tab = (event.target as Element | null)?.closest?.(TIDAL_TABS);
 	if (!tab) return;
+	storage.bioOpen = false;
+	if (!tabState.active || !tab.matches(CREDITS)) return;
 	event.stopPropagation();
 	event.preventDefault();
-	storage.bioOpen = false;
 	close("Credits clicked");
 	setPressed(tab, true);
 };
 document.addEventListener("click", onTabClick, true);
 unloads.add(() => document.removeEventListener("click", onTabClick, true));
 
-// Lyrics, Similar tracks, or the panel closed: TIDAL shows something else, Bio steps aside
+// TIDAL (or a lyrics plugin) shows another panel by itself: Bio steps aside, and still comes back next time if it was left on
 // Not in Luna's action types yet
 const SET_VIEW = "settings/SET_NOW_PLAYING_ACTIVE_VIEW" as unknown as "view/TOGGLE_VISIBILITY";
 redux.intercept(SET_VIEW, unloads, (view: unknown) => {
-	if (!tabState.active || view === "credits") return;
-	storage.bioOpen = false;
-	close(`TIDAL switched to ${JSON.stringify(view)}`);
+	if (tabState.active && view !== "credits") close(`TIDAL switched to ${JSON.stringify(view)}`);
 });
+
+/** Bio is pressed only while it covers a Credits panel that is in the page */
+const sync = (why: string) => {
+	const panel = creditsPanel();
+	if (tabState.active) {
+		if (panel) return coverPanel(panel);
+		// Now Playing closed, or opened on another panel (a lyrics plugin may pick Lyrics on its own)
+		return close(why);
+	}
+	if (panel && storage.rememberBio && storage.bioOpen) open("Now Playing reopened on Bio");
+};
+const syncSoon = (why: string) => safeTimeout(unloads, () => sync(why), 100);
 
 /** Puts Bio just before Credits whenever TIDAL draws its tabs */
 const placeButton = () => {
 	const creditsButton = credits();
 	if (!creditsButton?.parentElement) return;
-	if (button.nextElementSibling === creditsButton) return;
-	learnPressed();
-	// The look of a tab that isn't pressed, whatever the theme
-	button.className = [...creditsButton.classList].filter((name) => !tabState.pressedClasses.includes(name)).join(" ");
-	label.className = creditsButton.firstElementChild?.className ?? "";
-	creditsButton.before(button);
-	if (tabState.active) {
-		setPressed(button, true);
-		setPressed(creditsButton, false);
+	if (button.nextElementSibling !== creditsButton) {
+		learnPressed();
+		// The look of a tab that isn't pressed, whatever the theme
+		button.className = [...creditsButton.classList].filter((name) => !tabState.pressedClasses.includes(name)).join(" ");
+		label.className = creditsButton.firstElementChild?.className ?? "";
+		setPressed(button, false);
+		creditsButton.before(button);
+		logEvent("button placed");
 	}
-	logEvent("button placed");
-	// Now Playing opened again on the Credits panel Bio covered last time
-	if (!tabState.active && storage.rememberBio && storage.bioOpen && creditsPanel()) open("Now Playing reopened on Bio");
+	syncSoon("Now Playing shows another panel");
 };
 
 observe<HTMLElement>(unloads, CREDITS, placeButton);
-observe<HTMLElement>(unloads, CREDITS_PANEL, (panel) => {
-	if (tabState.active) return coverPanel(panel);
-	// TIDAL draws the panel a moment after the tabs
-	if (storage.rememberBio && storage.bioOpen) safeTimeout(unloads, () => open("Now Playing reopened on Bio"), 0);
-});
+// Any Now Playing panel drawn (Credits, Lyrics, artwork…)
+observe<HTMLElement>(unloads, `[data-test^="now-playing-"]`, () => syncSoon("Now Playing shows another panel"));
 placeButton();
 
 new StyleTag(

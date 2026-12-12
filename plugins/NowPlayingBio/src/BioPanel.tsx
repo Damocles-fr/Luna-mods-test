@@ -5,7 +5,7 @@ import { artistBio, artistPicture, type BioResult, type Piece } from "./bio";
 import { navigate } from "./navigation";
 import { storage } from "./storage";
 
-const TEXT_SIZE = { small: 14, normal: 16, large: 18 };
+const TEXT_SIZE = { small: 14, normal: 16, large: 18, xlarge: 21 };
 
 const link: React.CSSProperties = { color: "inherit", fontWeight: 600, textDecoration: "none", cursor: "pointer" };
 
@@ -73,7 +73,7 @@ export const BioPanel = () => {
 
 	return (
 		<div ref={scroller} className="npb-scroll" style={{ height: "100%", overflowY: "auto", overscrollBehavior: "contain" }}>
-			<div style={{ fontSize: TEXT_SIZE[storage.textSize] ?? 16, lineHeight: 1.6, color: "inherit", fontFamily: "inherit", padding: "4px 16px 48px 0", maxWidth: 720 }}>
+			<div style={{ fontSize: TEXT_SIZE[storage.textSize] ?? 18, lineHeight: 1.6, color: "inherit", fontFamily: "inherit", padding: "32px 12px 48px 0" }}>
 				{artist === undefined ? (
 					<p style={muted}>Play a track to see its artist's biography.</p>
 				) : (

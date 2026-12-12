@@ -19,9 +19,11 @@ Works alongside Radiant Lyrics: Bio never touches the lyrics, and hides with TID
 
 In **Luna Settings > Plugins > Now Playing Bio**:
 
-- **Text size**: small, normal or large.
+- **Text size**: small, normal, large (default) or extra large.
 - **Artist picture**: show or hide the artist's picture next to their name.
-- **Remember Bio**: turn off to let TIDAL open Now Playing on Credits as usual.
+- **Remember Bio**: turn off if you don't want Now Playing to open on Bio again.
+
+If TIDAL or a lyrics plugin opens Now Playing on Lyrics by itself, Bio steps aside and its button is released.
 
 ## Diagnostic
 

@@ -47,12 +47,11 @@ const toPieces = (markup: string): Piece[] => {
 	return pieces;
 };
 
-/** TIDAL's biography markup to paragraphs (two line breaks or more start a new one) */
+/** TIDAL's biography markup to paragraphs: every line break (<br/> or a new line) starts one */
 export const parseBio = (markup: string): Piece[][] =>
 	markup
-		.replace(/\r\n?/g, "\n")
-		.split(/(?:\s*<br\s*\/?>\s*){2,}|\n\s*\n/i)
-		.map((paragraph) => toPieces(paragraph.trim().replace(/^(?:<br\s*\/?>\s*)+|(?:\s*<br\s*\/?>)+$/gi, "")))
+		.split(/(?:\s*<br\s*\/?>\s*|\s*[\r\n]+\s*)+/i)
+		.map((paragraph) => toPieces(paragraph.trim()))
 		.filter((pieces) => pieces.some((piece) => "text" in piece && piece.text.trim()));
 
 const bios = new Map<string, Promise<BioResult>>();
@@ -80,7 +79,8 @@ const loadBio = async (artistId: string): Promise<BioResult> => {
 		return { status: "none" };
 	}
 	const paragraphs = parseBio(bio.text);
-	bioState.last = `artist ${artistId}: ${bio.text.length} characters, ${paragraphs.length} paragraphs, source ${bio.source ?? "?"} (${from})`;
+	const breaks = `${(bio.text.match(/<br/gi) ?? []).length} <br>, ${(bio.text.match(/\n/g) ?? []).length} new lines`;
+	bioState.last = `artist ${artistId}: ${bio.text.length} characters, ${breaks}, ${paragraphs.length} paragraphs, source ${bio.source ?? "?"} (${from})`;
 	logEvent(bioState.last);
 	return { status: "ok", source: bio.source ?? undefined, lastUpdated: bio.lastUpdated, paragraphs };
 };
