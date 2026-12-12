@@ -68,6 +68,7 @@ const coverPanel = (panel: HTMLElement) => {
 	panel.style.setProperty("display", "none", "important");
 	panel.setAttribute(HIDDEN_ATTR, "");
 	if (host.previousElementSibling !== panel) panel.after(host);
+	watchArea();
 	setPressed(button, true);
 	const creditsButton = credits();
 	if (creditsButton) setPressed(creditsButton, false);
@@ -82,12 +83,16 @@ const showPanel = (panel: HTMLElement) => {
 const close = (reason: string) => {
 	if (!tabState.active) return;
 	tabState.active = false;
+	unwatchArea();
 	root?.unmount();
 	host?.remove();
 	root = host = tabState.host = undefined;
 	if (hiddenPanel) showPanel(hiddenPanel);
 	hiddenPanel = undefined;
 	setPressed(button, false);
+	// Credits is what TIDAL shows underneath: its tab looks pressed again
+	const creditsButton = credits();
+	if (creditsButton && activeView() === "credits") setPressed(creditsButton, true);
 	logEvent(`closed: ${reason}`);
 };
 
@@ -106,6 +111,7 @@ const open = async (reason: string) => {
 			panel = creditsPanel();
 		}
 		if (!panel) return void logEvent("open: the Credits panel didn't show");
+		if (activeView() !== "credits") return void logEvent(`open: TIDAL's panel is ${JSON.stringify(activeView())}, not Credits`);
 
 		learnPressed();
 		tabState.active = true;
@@ -181,15 +187,45 @@ export const notShowing = () => {
 	return undefined;
 };
 
-// A lyrics plugin may take over seconds after Now Playing opens: check now and then while Bio is pressed
-// (twice in a row, so a panel still sliding in isn't taken for a missing one)
-let misses = 0;
-const watch = setInterval(() => {
-	const reason = tabState.active ? notShowing() : undefined;
-	misses = reason ? misses + 1 : 0;
-	if (reason && misses >= 2) close(reason);
-}, 1000);
-unloads.add(() => clearInterval(watch));
+// A lyrics plugin may take over seconds after Now Playing opens, without TIDAL's state changing.
+// While Bio is pressed, watch only Now Playing's panel area: a panel added there, or Bio's column changing, triggers a check.
+// No timer: nothing runs while nothing changes there, and nothing at all while Bio isn't pressed.
+let areaObserver: MutationObserver | undefined;
+let checkPending = false;
+let recheck: ReturnType<typeof setTimeout> | undefined;
+const check = () => {
+	if (checkPending) return;
+	checkPending = true;
+	requestAnimationFrame(() => {
+		checkPending = false;
+		if (!tabState.active || !notShowing()) return;
+		// Once more a moment later, so a panel still sliding in isn't taken for a missing one
+		clearTimeout(recheck);
+		recheck = setTimeout(() => {
+			const reason = tabState.active ? notShowing() : undefined;
+			if (reason) close(reason);
+		}, 500);
+	});
+};
+let watched: Element | undefined;
+const watchArea = () => {
+	const column = host?.parentElement?.parentElement; // TIDAL's panel wrapper around the Credits panel
+	const area = column?.parentElement; // where TIDAL puts its panels
+	if (!column || !area) return;
+	check();
+	if (watched === column && areaObserver) return;
+	areaObserver?.disconnect();
+	watched = column;
+	areaObserver = new MutationObserver(check);
+	areaObserver.observe(area, { childList: true, subtree: true });
+	areaObserver.observe(column, { attributes: true, attributeFilter: ["class", "style"] });
+};
+const unwatchArea = () => {
+	areaObserver?.disconnect();
+	areaObserver = watched = undefined;
+	clearTimeout(recheck);
+};
+unloads.add(unwatchArea);
 
 /** Bio is pressed only while it covers a Credits panel that is in the page */
 const sync = (why: string) => {
@@ -199,7 +235,8 @@ const sync = (why: string) => {
 		// Now Playing closed, or opened on another panel (a lyrics plugin may pick Lyrics on its own)
 		return close(why);
 	}
-	if (panel && storage.rememberBio && storage.bioOpen) open("Now Playing reopened on Bio");
+	// Only when TIDAL really shows Credits: a lyrics plugin that picked Lyrics wins, and Bio stays released
+	if (panel && activeView() === "credits" && storage.rememberBio && storage.bioOpen) open("Now Playing reopened on Bio");
 };
 const syncSoon = (why: string) => safeTimeout(unloads, () => sync(why), 100);
 
