@@ -46,7 +46,7 @@ const entries = (): Entry[] => [
 				path: shortcut.path,
 				// Related Artists, More Albums by...: of the track playing
 				...(shortcut.follow && {
-					onClick: async () => navigate(await followedPath(shortcut.path)),
+					onClick: async () => navigate(await followedPath(shortcut.path, shortcut.label)),
 					isActive: () => location.pathname === new URL(shortcut.path, location.origin).pathname,
 				}),
 			}),

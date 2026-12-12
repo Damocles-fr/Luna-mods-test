@@ -1,5 +1,5 @@
 import { type LunaUnloads } from "@luna/core";
-import { MediaItem, observe, redux, safeTimeout } from "@luna/lib";
+import { MediaItem, observe, redux, safeTimeout, TidalApi } from "@luna/lib";
 
 import { setShortcuts, storage, type PageLink, type Shortcut } from "./storage";
 
@@ -16,8 +16,39 @@ export const samePath = (a: string, b: string) => a.replace(/\/+$/, "").toLowerC
 
 const ITEM_PARAMS = ["albumId", "artistId"];
 
+/** How the last shortcut that follows the track playing found its page, for the diagnostic report */
+export const followState = { status: "not used yet" };
+
+type AlbumPageModule = { id?: string; type?: string; title?: string; showMore?: { apiPath?: string } };
+type AlbumPage = { rows?: { modules?: AlbumPageModule[] }[] };
+
+const SECTION_PATH = /\/single-module-page\/[^/]+\/[^/]+\/([^/?]+)/;
+
+/**
+ * The address of an album page's section ("Related Albums"...) for another album, as TIDAL gives it on that album's page:
+ * the ids in it are not the same for every album, and some albums don't have the section at all
+ */
+const sectionPathFor = async (path: string, albumId: string, label: string) => {
+	const moduleId = path.match(SECTION_PATH)?.[1];
+	if (moduleId === undefined) return undefined;
+	const page = await TidalApi.fetch<AlbumPage>(`https://desktop.tidal.com/v1/pages/album?albumId=${albumId}&${TidalApi.queryArgs()}`);
+	const modules = (page?.rows ?? []).flatMap((row) => row.modules ?? []).filter((module) => module.showMore?.apiPath?.includes("single-module-page"));
+	// Same section, else the section of the same kind TIDAL titles the same way ("Related Albums")
+	const known = modules.find((module) => module.showMore?.apiPath?.includes(moduleId));
+	const kind = /artist/i.test(label) ? "ARTIST" : "ALBUM";
+	const match =
+		known ??
+		modules.find((module) => module.id === moduleId) ??
+		modules.find((module) => /related/i.test(module.title ?? "") && (module.type ?? "").includes(kind));
+	if (match?.showMore?.apiPath === undefined) return { path: undefined, sections: modules.map((module) => module.title ?? module.type ?? "?").join(", ") };
+	const apiPath = match.showMore.apiPath.replace(/^\/+/, "");
+	const url = new URL(`/view/${apiPath.startsWith("pages/") ? apiPath : `pages/${apiPath}`}`, location.origin);
+	if (!url.searchParams.has("albumId")) url.searchParams.set("albumId", albumId);
+	return { path: url.pathname + url.search, title: match.title };
+};
+
 /** The page's address for the track playing: its album and artist in place of those the page was found with */
-export const followedPath = async (path: string) => {
+export const followedPath = async (path: string, label = path) => {
 	const url = new URL(path, location.origin);
 	const item = await MediaItem.fromPlaybackContext().catch(() => undefined);
 	const tidalItem = item?.tidalItem as any;
@@ -25,8 +56,30 @@ export const followedPath = async (path: string) => {
 		albumId: tidalItem?.album?.id,
 		artistId: tidalItem?.artists?.[0]?.id ?? tidalItem?.artist?.id,
 	};
+	if (ids.albumId === undefined) {
+		followState.status = `${label}: no track playing, kept ${path}`;
+		return path;
+	}
 	for (const param of ITEM_PARAMS) if (url.searchParams.has(param) && ids[param] !== undefined) url.searchParams.set(param, String(ids[param]));
-	return url.pathname + url.search;
+	const guessed = url.pathname + url.search;
+	if (!SECTION_PATH.test(path)) return guessed;
+	try {
+		const section = await sectionPathFor(path, String(ids.albumId), label);
+		if (section?.path) {
+			followState.status = `${label}: album ${ids.albumId} → "${section.title}" ${section.path}`;
+			return section.path;
+		}
+		if (section) {
+			// TIDAL has no such section for this album: its page is the closest thing
+			followState.status = `${label}: album ${ids.albumId} has no such section (has: ${section.sections || "none"}), opened the album`;
+			return `/album/${ids.albumId}`;
+		}
+	} catch (error) {
+		followState.status = `${label}: album ${ids.albumId}, TIDAL's album page didn't load (${error instanceof Error ? error.message : String(error)}), guessed ${guessed}`;
+		return guessed;
+	}
+	followState.status = `${label}: album ${ids.albumId}, guessed ${guessed}`;
+	return guessed;
 };
 
 /** "More Albums by Luna Shadows" and "More Albums by Kae Tempest" are the same section */

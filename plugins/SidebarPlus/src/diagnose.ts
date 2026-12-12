@@ -4,7 +4,7 @@ import { discographyState } from "./DiscographyPage";
 import { gridState } from "./gridPages";
 import { pageLayoutState } from "./pageLayout";
 import { history, sessionStart } from "./history";
-import { lastPage } from "./navigation";
+import { followState, lastPage } from "./navigation";
 import { sidebarRoot, sidebarState } from "./sidebar";
 import { storage } from "./storage";
 
@@ -86,6 +86,7 @@ export const diagnose = () => {
 		`hidden: ${sidebarState.hidden.join(" | ") || "nothing"}`,
 		`renamed: ${sidebarState.renamed.join(" | ") || "nothing"}`,
 		`height: ${sidebarState.height}`,
+		`follow the track playing: ${followState.status}`,
 		`artist discography: ${discographyState.status}`,
 		`refresh icon: ${discographyState.icon}`,
 		...pageLayoutState.lines.map((line) => `plugin page: ${line}`),

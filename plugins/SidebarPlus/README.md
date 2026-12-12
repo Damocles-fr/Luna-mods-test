@@ -69,6 +69,8 @@ These pages open for what you're listening to now, not for a fixed album.
 - ★ **Related Artists**: artists related to the track playing.
 - **Related Albums**: albums related to the track playing.
 
+The plugin asks TIDAL where these sections are for the album playing. When TIDAL has none for that album, its album page opens instead of an error page.
+
 ### Artist Discography
 
 A page of the plugin, for the artist of the track playing (its first artist):
