@@ -13,23 +13,14 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 
 ## Plugins
 
-| Plugin | Feature | What it does |
+| Plugin | Features | Status |
 |---|---|---|
-| **[Middle Click Queue](plugins/MiddleClickQueue)**<br>`@damocles-fr/middle-click-queue`<br>Beta 0.5.0 · stable store | Tracks | Middle-click a track anywhere in TIDAL (playlists, albums, artist pages, Feed, Home, "View all" pages) to add it to the play queue |
-| | Albums | Middle-click an album cover to add the whole album |
-| | Settings | Add at the end of the queue or right after the current track; a notification on each add; a diagnostic mode |
-| **[Sidebar Plus](plugins/SidebarPlus)**<br>`@damocles-fr/sidebar-plus`<br>Testing · dev store | History | Every track played, this session or all time, with Play all, filter and clear |
-| | Shortcuts | Pages TIDAL hides away, one click from the sidebar: Your Favorite Artists, My Most Listened, Suggested New Albums, Related Artists, and 17 more to add |
-| | Track playing pages | Related Artists, Related Albums and This Artist's Albums open for what you're listening to |
-| | Scrolling sidebar | The whole sidebar scrolls when there are many entries (scrollbar can be hidden) |
-| | Clean up | Hide Studio and Purchases, rename Profiles to Artists |
-| | Compact pages | Your Favorite Artists with 6 per row; less space between rows on the shortcuts' pages of covers |
-| **[Fast Collection](plugins/FastCollection)**<br>`@damocles-fr/fast-collection`<br>Testing · dev store | Fast list | Favorite Albums and Artists as a list: everything loaded at once, smooth scrolling |
-| | Sort and filter | Instant sorting, filter as you type, Albums / EPs / Singles |
-| | Grid view | Switch back to TIDAL's own page at any time |
-| **Now Playing Tabs**<br>`@damocles-fr/now-playing-tabs`<br>Planned | Now Playing tabs | Artist bio and current play queue in Now Playing |
-| **Audio Switch**<br>`@damocles-fr/audio-switch`<br>Planned | Output switch | Quick audio output switch with exclusive mode |
-| **Fullscreen Button**<br>`@damocles-fr/fullscreen-button`<br>Planned | Fullscreen | One-click true fullscreen |
+| **[Middle Click Queue](plugins/MiddleClickQueue)**<br>`@damocles-fr/middle-click-queue` | • Middle-click a track anywhere in TIDAL to add it to the play queue<br>• Middle-click an album cover to add the whole album<br>• End of the queue or right after the current track, optional notification | Beta 0.5.0<br>stable store |
+| **[Sidebar Plus](plugins/SidebarPlus)**<br>`@damocles-fr/sidebar-plus` | • **History** of every track played, this session or all time<br>• **Shortcuts** to pages TIDAL hides away (21 to choose from)<br>• **Track playing pages**: Related Artists, Related Albums, Artist Discography<br>• **Clean up**: hide Studio and Purchases, rename Profiles to Artists<br>• **Compact pages** of covers, scrolling sidebar | Testing<br>dev store |
+| **[Fast Collection](plugins/FastCollection)**<br>`@damocles-fr/fast-collection` | • Favorite Albums and Artists as a fast list, all loaded at once<br>• Instant sorting, filter as you type, Albums / EPs / Singles<br>• Back to TIDAL's grid view at any time | Testing<br>dev store |
+| **Now Playing Tabs**<br>`@damocles-fr/now-playing-tabs` | • Artist bio and current play queue in Now Playing | Planned |
+| **Audio Switch**<br>`@damocles-fr/audio-switch` | • Quick audio output switch with exclusive mode | Planned |
+| **Fullscreen Button**<br>`@damocles-fr/fullscreen-button` | • One-click true fullscreen | Planned |
 
 Each plugin's page has the full list of its features and settings.
 

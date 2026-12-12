@@ -128,6 +128,8 @@ const clear = () => {
 
 /** The page shown is one of the sidebar's shortcuts */
 const isShortcutPage = () =>
+	// Luna's own pages (settings, the plugin's) aren't TIDAL's
+	location.pathname !== "/not-found" &&
 	storage.shortcuts.some((shortcut) => shortcut.enabled && new URL(shortcut.path, location.origin).pathname.toLowerCase() === location.pathname.toLowerCase());
 
 /** TIDAL's grids on the page: by their class, or as the parent of its cells */

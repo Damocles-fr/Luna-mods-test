@@ -1,5 +1,6 @@
 import { getRouter } from "@luna/lib";
 
+import { discographyState } from "./DiscographyPage";
 import { gridState } from "./gridPages";
 import { history, sessionStart } from "./history";
 import { lastPage } from "./navigation";
@@ -84,6 +85,7 @@ export const diagnose = () => {
 		`hidden: ${sidebarState.hidden.join(" | ") || "nothing"}`,
 		`renamed: ${sidebarState.renamed.join(" | ") || "nothing"}`,
 		`height: ${sidebarState.height}`,
+		`artist discography: ${discographyState.status}`,
 		"",
 		"## Grid pages (Your Favorite Artists and the shortcuts' pages)",
 		`status: ${gridState.status}`,
