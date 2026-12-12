@@ -78,6 +78,9 @@ const Section = ({ title, items }: { title: string; items: AlbumItem[] }) => (
  * The playing artist's discography: albums, then EPs and singles, newest first. It follows the track playing each
  * time the page is opened (and with Refresh).
  */
+let canvasContext: CanvasRenderingContext2D | null | undefined;
+const measuringContext = () => (canvasContext === undefined ? (canvasContext = document.createElement("canvas").getContext("2d")) : canvasContext);
+
 export const DiscographyPage = () => {
 	const [data, setData] = React.useState<Discography>();
 	const [state, setState] = React.useState<"loading" | "ready" | "nothing" | "error">("loading");
@@ -132,7 +135,7 @@ export const DiscographyPage = () => {
 		// Middle of the name's lowercase letters (x-height), from the font TIDAL really uses: capitals' middle looks too high
 		const text = title.querySelector("a") ?? title;
 		const font = getComputedStyle(text);
-		const context = document.createElement("canvas").getContext("2d");
+		const context = measuringContext();
 		let ascent = parseFloat(font.fontSize) * 0.52;
 		if (context) {
 			context.font = `${font.fontStyle} ${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;

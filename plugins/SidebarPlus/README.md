@@ -1,11 +1,12 @@
 # Sidebar Plus
 
-More from TIDAL's left sidebar: a play history, one-click access to pages TIDAL hides away, a tidier list, and more compact pages of covers.
+Adds buttons to TIDAL's left sidebar: a play history and one-click shortcuts to pages TIDAL hides away. It also tidies the sidebar and makes pages of covers more compact.
 
 Every feature can be switched off in the plugin's settings: **Luna Settings > Plugins > Sidebar Plus**.
 
 ## Features at a glance
 
+- **New sidebar buttons**: History and shortcuts, under Home, Feed and Explore. You choose which ones show.
 - **History**: every track you play, for this session or all time.
 - **Shortcuts**: TIDAL pages that take several clicks to reach, one click away in the sidebar (21 to choose from).
 - **Track playing pages**: Related Artists, Related Albums and Artist Discography (albums, then EPs and singles), always for the track you're listening to.
