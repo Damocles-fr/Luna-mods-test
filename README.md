@@ -15,7 +15,7 @@ In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install t
 
 | Plugin | What it does | Status |
 |---|---|---|
-| [Middle Click Queue](plugins/MiddleClickQueue) (`@damocles-fr/middle-click-queue`) | Middle-click a track to add it to the play queue, or an album cover to add the whole album (end of queue or play next) | Testing |
+| [Middle Click Queue](plugins/MiddleClickQueue) (`@damocles-fr/middle-click-queue`) | Middle-click a track to add it to the play queue, or an album cover to add the whole album (end of queue or play next) | Beta (0.5.0) |
 | Sidebar Plus (`@damocles-fr/sidebar-plus`) | Play history, shortcuts, hide Studio and Purchases, rename Profiles | Planned |
 | Now Playing Tabs (`@damocles-fr/now-playing-tabs`) | Artist bio, current play queue | Planned |
 | Audio Switch (`@damocles-fr/audio-switch`) | Quick audio output switch with exclusive mode | Planned |
