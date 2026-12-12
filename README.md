@@ -3,6 +3,38 @@
 - A collection of [TidaLuna](https://github.com/Inrixia/TidaLuna) plugins (mods) for the TIDAL desktop client on Windows, by **Damocles-fr**.
 - Each plugin's page has the full list of its features and settings.
 
+## Screenshots
+
+<sub>Click a picture to see it full size.</sub>
+
+<table>
+<tr>
+<td align="center" valign="top"><a href="screenshot/Popularity%20Meter.webp"><img src="screenshot/Popularity%20Meter.webp" height="180" alt="Popularity Meter, track lists"></a><br><sub><b>Popularity Meter</b> · track lists</sub></td>
+<td align="center" valign="top"><a href="screenshot/Popularity%20Meter%20Artist.webp"><img src="screenshot/Popularity%20Meter%20Artist.webp" height="180" alt="Popularity Meter, albums on an artist's page"></a><br><sub><b>Popularity Meter</b> · albums on an artist's page</sub></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td align="center" valign="top"><a href="screenshot/Sidebar%20Plus%20%2B%20Fast%20Collection.webp"><img src="screenshot/Sidebar%20Plus%20%2B%20Fast%20Collection.webp" height="180" alt="Sidebar Plus, new sidebar buttons"></a><br><sub><b>Sidebar Plus</b> · new sidebar buttons</sub></td>
+<td align="center" valign="top"><a href="screenshot/History.webp"><img src="screenshot/History.webp" height="180" alt="Sidebar Plus, History"></a><br><sub><b>Sidebar Plus</b> · History</sub></td>
+<td align="center" valign="top"><a href="screenshot/Now%20Playing%20Bio.webp"><img src="screenshot/Now%20Playing%20Bio.webp" height="180" alt="Now Playing Bio, artist bio and picture"></a><br><sub><b>Now Playing Bio</b> · artist bio and picture</sub></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td align="center" valign="top"><a href="screenshot/Fast%20Collection%20Albums%20Fast%20List.webp"><img src="screenshot/Fast%20Collection%20Albums%20Fast%20List.webp" height="180" alt="Fast Collection, Albums fast list"></a><br><sub><b>Fast Collection</b> · Albums fast list</sub></td>
+<td align="center" valign="top"><a href="screenshot/Fast%20Collection%20Artists%20Fast%20List.webp"><img src="screenshot/Fast%20Collection%20Artists%20Fast%20List.webp" height="180" alt="Fast Collection, Artists fast list"></a><br><sub><b>Fast Collection</b> · Artists fast list</sub></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td align="center" valign="top"><a href="screenshot/Exclusive%20Output%20Switch.webp"><img src="screenshot/Exclusive%20Output%20Switch.webp" height="80" alt="Exclusive Output Switch, one click in the player bar"></a><br><sub><b>Exclusive Output Switch</b> · one click in the player bar</sub></td>
+</tr>
+</table>
+
 ## Install
 
 In TIDAL, open **Luna Settings > Plugin Store**, add a store URL, then install the plugins you want.
