@@ -7,6 +7,7 @@ import { storage } from "./storage";
 // Sidebar Plus' Artist Discography. Same anchors as TidalTags' album quality tags.
 export const CARD = '[data-test^="album-card-"], article[data-test="grid-item-album"]';
 const CARD_ID = /^album-card-(\d+)$/;
+const FAST_COLLECTION = ".fc-page, .fc-row";
 const TEXT_MARK = `${MARK}-text`;
 
 export const cardAlbumId = (card: Element) => card.getAttribute("data-test-element-id") ?? card.getAttribute("data-test")?.match(CARD_ID)?.[1];
@@ -57,6 +58,8 @@ export const updateCards = () => {
 	if (!wanted) return removeAlbumMeters();
 
 	for (const card of document.querySelectorAll(CARD)) {
+		// Fast Collection's list rows show popularity in a column of their own
+		if (card.closest(FAST_COLLECTION)) continue;
 		const albumId = cardAlbumId(card);
 		const block = cardTitleLine(card);
 		let meter = card.querySelector<HTMLElement>(`[${MARK}="card"]`);
