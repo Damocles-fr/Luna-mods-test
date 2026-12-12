@@ -87,6 +87,7 @@ export const diagnose = () => {
 		`renamed: ${sidebarState.renamed.join(" | ") || "nothing"}`,
 		`height: ${sidebarState.height}`,
 		`artist discography: ${discographyState.status}`,
+		`refresh icon: ${discographyState.icon}`,
 		...pageLayoutState.lines.map((line) => `plugin page: ${line}`),
 		"",
 		"## Grid pages (Your Favorite Artists and the shortcuts' pages)",

@@ -13,7 +13,7 @@ const PAGE_SIZE = 100;
 const MAX_ITEMS = 500;
 
 /** What the page loaded last, for the diagnostic report */
-export const discographyState = { status: "not opened yet" };
+export const discographyState = { status: "not opened yet", icon: "not shown yet" };
 
 /** The artist of the track playing (its first artist) */
 const playingArtist = async (): Promise<ArtistRef | undefined> => {
@@ -111,16 +111,37 @@ export const DiscographyPage = () => {
 		const timer = setInterval(() => {
 			const shown = location.search === `?${DISCOGRAPHY_PAGE}`;
 			if (shown && !wasShown) void refresh();
+			if (shown) alignIcon();
 			wasShown = shown;
 		}, 500);
 		return () => clearInterval(timer);
 	}, [refresh]);
 
+	// The refresh icon is centered on the middle of the name's capital letters (measured: TIDAL's fonts and styles vary)
+	const baseline = React.useRef<HTMLSpanElement>(null);
+	const icon = React.useRef<HTMLSpanElement>(null);
+	const alignIcon = React.useCallback(() => {
+		const marker = baseline.current;
+		const button = icon.current;
+		const title = marker?.parentElement;
+		if (!marker || !button || !title) return;
+		button.style.transform = "";
+		const base = marker.getBoundingClientRect().top;
+		const box = button.getBoundingClientRect();
+		if (box.height === 0) return;
+		const capMiddle = base - parseFloat(getComputedStyle(title).fontSize) * 0.36;
+		const shift = Math.round((capMiddle - (box.top + box.height / 2)) * 10) / 10;
+		if (Math.abs(shift) <= 30) button.style.transform = `translateY(${shift}px)`;
+		const titleBox = title.getBoundingClientRect();
+		discographyState.icon = `${Math.round(box.left - titleBox.right)}px right of the name, moved ${shift}px down to its middle`;
+	}, []);
+	React.useLayoutEffect(alignIcon);
+
 	const artist = data?.artist;
 	return (
 		<div className="sp-page">
-			<header className="sp-header">
-				<h1 className="sp-disc-head">
+			<header className="sp-header sp-disc-head" style={{ display: "flex", alignItems: "flex-start", justifyContent: "flex-start", gap: "8px", margin: "0 0 6px", padding: 0 }}>
+				<h1 style={{ margin: 0, padding: 0, flex: "0 1 auto", width: "auto", minWidth: 0 }}>
 					{artist ? (
 						<a className="sp-link" href={`/artist/${artist.id}`} onClick={open(`/artist/${artist.id}`)} title="Open the artist's page">
 							{artist.name}
@@ -128,12 +149,23 @@ export const DiscographyPage = () => {
 					) : (
 						"Artist Discography"
 					)}
-					<button className="sp-disc-refresh" onClick={() => void refresh(true)} title="Show the artist playing now" aria-label="Show the artist playing now">
-						<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-							<path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-						</svg>
-					</button>
+					<span ref={baseline} style={{ display: "inline-block", width: 0, height: 0, verticalAlign: "baseline" }} />
 				</h1>
+				<span
+					ref={icon}
+					role="button"
+					tabIndex={0}
+					className="sp-disc-refresh"
+					onClick={() => void refresh(true)}
+					onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && void refresh(true)}
+					title="Show the artist playing now"
+					aria-label="Show the artist playing now"
+					style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", position: "static", flex: "none", width: "28px", height: "28px", margin: 0, padding: 0, border: 0, borderRadius: "50%", background: "transparent", color: "inherit", cursor: "pointer" }}
+				>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style={{ display: "block", position: "static", margin: 0, width: "18px", height: "18px" }}>
+						<path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+					</svg>
+				</span>
 			</header>
 			{state === "nothing" && <div className="sp-empty">Play a track to see its artist's discography.</div>}
 			{state === "error" && <div className="sp-empty">TIDAL didn't send this artist's discography. Refresh to try again.</div>}
@@ -150,10 +182,8 @@ export const DiscographyPage = () => {
 
 export const DISCOGRAPHY_STYLES = `
 .sp-disc-loading { opacity: .5; }
-.sp-disc-head { display: flex; align-items: center; gap: 10px; }
-.sp-disc-refresh { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border: 0; padding: 0; background: transparent; color: inherit; opacity: .45; cursor: pointer; border-radius: 50%; }
-.sp-disc-refresh svg { display: block; }
-.sp-disc-refresh:hover { opacity: 1; background: rgba(255,255,255,.1); }
+.sp-disc-refresh { opacity: .45; }
+.sp-disc-refresh:hover, .sp-disc-refresh:focus-visible { opacity: 1; background: rgba(255,255,255,.1) !important; outline: none; }
 .sp-disc-section h2 { font-size: 22px; font-weight: 700; margin: 18px 0 12px; }
 .sp-disc-count { font-size: 15px; font-weight: 500; opacity: .5; margin-left: 6px; }
 .sp-disc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px 16px; }
