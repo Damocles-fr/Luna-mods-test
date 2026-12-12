@@ -1,6 +1,7 @@
 # Luna-mods-test
 
-A collection of [TidaLuna](https://github.com/Inrixia/TidaLuna) plugins (mods) for the TIDAL desktop client on Windows, by **Damocles-fr**.
+- A collection of [TidaLuna](https://github.com/Inrixia/TidaLuna) plugins (mods) for the TIDAL desktop client on Windows, by **Damocles-fr**.
+- Each plugin's page has the full list of its features and settings.
 
 ## Install
 
