@@ -20,26 +20,33 @@ export const getReactFiber = (element: Element): any => {
 
 const TRACK_TYPES = new Set(["track", "tracks", "video", "videos"]);
 const ALBUM_TYPES = new Set(["album", "albums"]);
-const typeOf = (value: any) => (typeof value?.type === "string" ? value.type.toLowerCase() : undefined);
+const lower = (value: unknown) => (typeof value === "string" ? value.toLowerCase() : undefined);
+// Typed by `type` (store, pages, v2 API) or `itemType` (drag and drop items: { id, itemType: "track", type: "MEDIA_ITEM_CELL" })
+const isTyped = (value: any, types: Set<string>) => types.has(lower(value?.type)!) || types.has(lower(value?.itemType)!);
+
+// TIDAL paths, with or without a slug: /album/123, /album/some-title/123, /album/123/track/456
+const trackIdFromPath = (path: unknown) => (typeof path === "string" ? path.match(/\/track\/(?:[^/?#]+\/)?(\d+)/)?.[1] : undefined);
+const albumIdFromPath = (path: unknown) =>
+	typeof path === "string" && !path.includes("/track/") ? path.match(/\/album\/(?:[^/?#]+\/)?(\d+)/)?.[1] : undefined;
 
 // A track (or video): typed as one (TIDAL's store and v2 API), or with a track number or an album, which albums, playlists and artists don't have
 const asTrackId = (value: any): redux.ItemId | undefined => {
 	if (value === null || typeof value !== "object") return undefined;
 	// TIDAL's store wraps items as { type, item }, its pages as { type: "TRACK", data }
 	const wrapped = value.item ?? value.data;
-	if (TRACK_TYPES.has(typeOf(value)!) && isId(wrapped?.id)) return wrapped.id;
+	if (isTyped(value, TRACK_TYPES) && isId(wrapped?.id)) return wrapped.id;
 	if (!isId(value.id)) return undefined;
-	if (TRACK_TYPES.has(typeOf(value)!) || "trackNumber" in value || ("album" in value && "duration" in value)) return value.id;
+	if (isTyped(value, TRACK_TYPES) || "trackNumber" in value || ("album" in value && "duration" in value)) return value.id;
 	return undefined;
 };
 
-// An album: typed as one, or with a track count but no track number (playlists have one too, but a uuid as id)
+// An album: typed as one, or with a track count or album type but no track number (playlists have a count too, but a uuid as id)
 const asAlbumId = (value: any): redux.ItemId | undefined => {
 	if (value === null || typeof value !== "object") return undefined;
 	const wrapped = value.item ?? value.data;
-	if (ALBUM_TYPES.has(typeOf(value)!) && isId(wrapped?.id)) return wrapped.id;
-	if (!isId(value.id)) return undefined;
-	if (ALBUM_TYPES.has(typeOf(value)!) || ("numberOfTracks" in value && !("trackNumber" in value))) return value.id;
+	if (isTyped(value, ALBUM_TYPES) && isId(wrapped?.id)) return wrapped.id;
+	if (!isId(value.id) || "trackNumber" in value) return undefined;
+	if (isTyped(value, ALBUM_TYPES) || "numberOfTracks" in value || "albumType" in value) return value.id;
 	return undefined;
 };
 
@@ -57,6 +64,10 @@ const trackIdFromProps = (props: any): redux.ItemId | undefined =>
 	asTrackId(props.row?.original) ??
 	asTrackId(props.entity) ??
 	asTrackId(props.resource) ??
+	asTrackId(props.dragItem) ??
+	asTrackId(props.dragConfig?.item) ??
+	trackIdFromPath(props.url) ??
+	trackIdFromPath(props.href) ??
 	(isId(props.trackId) ? props.trackId : undefined) ??
 	(isId(props.mediaItemId) ? props.mediaItemId : undefined) ??
 	(TRACK_TYPES.has(String(props.itemType ?? props.contentType ?? props.productType).toLowerCase()) && isId(props.itemId ?? props.productId)
@@ -72,6 +83,10 @@ const albumIdFromProps = (props: any): redux.ItemId | undefined =>
 	asAlbumId(props.data?.item) ??
 	asAlbumId(props.entity) ??
 	asAlbumId(props.resource) ??
+	asAlbumId(props.dragItem) ??
+	asAlbumId(props.dragConfig?.item) ??
+	albumIdFromPath(props.url) ??
+	albumIdFromPath(props.href) ??
 	(isId(props.albumId) && props.trackId === undefined ? props.albumId : undefined) ??
 	(ALBUM_TYPES.has(String(props.itemType ?? props.contentType).toLowerCase()) && isId(props.itemId) ? props.itemId : undefined);
 
@@ -89,10 +104,9 @@ function* componentProps(element: Element) {
 	for (const fiber of componentFibers(element)) if (fiber.memoizedProps && typeof fiber.memoizedProps === "object") yield fiber.memoizedProps;
 }
 
-const idFromLink = (element: Element, kind: "track" | "album") => {
-	const href = element instanceof HTMLAnchorElement ? element.getAttribute("href") : null;
-	return href?.match(new RegExp(`/${kind}/(\\d+)`))?.[1];
-};
+const href = (element: Element) => (element instanceof HTMLAnchorElement ? element.getAttribute("href") : null);
+const trackIdInDom = (element: Element) => element.getAttribute("data-track-id") ?? trackIdFromPath(href(element));
+const albumIdInDom = (element: Element) => albumIdFromPath(href(element)) ?? element.getAttribute("data-test")?.match(/^album-card-(\d+)$/)?.[1];
 
 // Where the list comes from (playlist, album...), passed on to TIDAL like its own "Add to queue" does
 const findContext = (element: Element): Target["context"] => {
@@ -114,9 +128,9 @@ export const findTarget = (clicked: Element): Target | undefined => {
 	let track: redux.ItemId | undefined;
 	let album: redux.ItemId | undefined;
 	for (let element: Element | null = clicked, depth = 0; element && depth < MAX_ELEMENT_DEPTH; element = element.parentElement, depth++) {
-		const trackInDom = element.getAttribute("data-track-id") ?? idFromLink(element, "track");
+		const trackInDom = trackIdInDom(element);
 		if (isId(trackInDom)) track = trackInDom;
-		const albumInDom = idFromLink(element, "album");
+		const albumInDom = albumIdInDom(element);
 		if (album === undefined && isId(albumInDom)) album = albumInDom;
 		for (const props of componentProps(element)) {
 			track ??= trackIdFromProps(props);
