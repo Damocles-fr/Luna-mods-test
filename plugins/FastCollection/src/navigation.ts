@@ -13,9 +13,9 @@ const NATIVE: Record<Kind, RegExp> = {
 	albums: /^\/my-collection\/albums\/?$/i,
 	artists: /^\/my-collection\/artists\/?$/i,
 };
-export const nativePath = (kind: Kind) => `/my-collection/${kind}`;
+const nativePath = (kind: Kind) => `/my-collection/${kind}`;
 
-export const kindOfPath = (path: string | null | undefined): Kind | undefined => {
+const kindOfPath = (path: string | null | undefined): Kind | undefined => {
 	if (!path) return undefined;
 	const { pathname } = new URL(path, location.origin);
 	return (Object.keys(NATIVE) as Kind[]).find((kind) => NATIVE[kind].test(pathname));

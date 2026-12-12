@@ -207,6 +207,7 @@ const ArtistRow = ({ artist, top, stats }: { artist: Artist; top: number; stats?
 				</Link>
 			</div>
 		</div>
+		<Popularity value={artist.popularity} />
 		<span className="fc-cell">
 			{(stats?.count ?? 0) > 0 && (
 				<a
@@ -224,6 +225,7 @@ const ArtistRow = ({ artist, top, stats }: { artist: Artist; top: number; stats?
 				</a>
 			)}
 		</span>
+		<span className="fc-cell fc-text fc-c-label">{artist.roles?.join(", ") ?? ""}</span>
 		<span className="fc-cell fc-text">
 			{stats?.latest && (
 				<>
@@ -232,8 +234,6 @@ const ArtistRow = ({ artist, top, stats }: { artist: Artist; top: number; stats?
 				</>
 			)}
 		</span>
-		<Popularity value={artist.popularity} />
-		<span className="fc-cell fc-text fc-c-label">{artist.roles?.join(", ") ?? ""}</span>
 		<span className="fc-cell">{formatAdded(artist.added)}</span>
 	</div>
 );
@@ -275,10 +275,10 @@ const ALBUM_COLUMNS: Column<AlbumSortBy>[] = [
 const ARTIST_COLUMNS: Column<ArtistSortBy>[] = [
 	{ label: "" },
 	{ label: "Name", by: "name" },
-	{ label: "Albums", by: "albums" },
-	{ label: "Latest of your albums", by: "latest" },
 	{ label: "Popularity", by: "popularity" },
+	{ label: "Albums", by: "albums" },
 	{ label: "Credited as", className: "fc-c-label" },
+	{ label: "Latest of your albums", by: "latest" },
 	{ label: "Added", by: "added" },
 ];
 
@@ -648,10 +648,10 @@ export const STYLES = `
 .fc-empty { opacity: .6; padding: 40px 0; }
 .fc-page { container-type: inline-size; }
 .fc-album-row { display: grid; grid-template-columns: 44px minmax(0, 1.76fr) 92px 44px minmax(0, 1.5fr) 52px 64px minmax(0, 1.64fr) 100px 64px; align-items: center; gap: 14px; }
-.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1.2fr) 96px minmax(0, 0.95fr) 92px minmax(0, 2.15fr) 100px; align-items: center; gap: 14px; }
+.fc-artist-row { display: grid; grid-template-columns: 44px minmax(0, 1.2fr) 92px 96px minmax(0, 2.15fr) minmax(0, 0.95fr) 100px; align-items: center; gap: 14px; }
 @container (max-width: 1100px) {
 	.fc-album-row { grid-template-columns: 44px minmax(0, 1.8fr) 92px 44px minmax(0, 1.4fr) 52px 64px 100px 64px; }
-	.fc-artist-row { grid-template-columns: 44px minmax(0, 1.2fr) 96px minmax(0, 1fr) 92px 100px; }
+	.fc-artist-row { grid-template-columns: 44px minmax(0, 1.2fr) 92px 96px minmax(0, 1fr) 100px; }
 	.fc-c-label { display: none !important; }
 }
 @container (max-width: 850px) {

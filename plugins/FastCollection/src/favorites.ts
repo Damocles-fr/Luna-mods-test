@@ -102,7 +102,7 @@ const addedAt = (created: unknown) => {
 };
 
 /** "℗ 2019 Republic Records, a division of UMG Recordings, Inc." reads "Republic Records" */
-export const labelOf = (copyright: unknown) => {
+const labelOf = (copyright: unknown) => {
 	if (typeof copyright !== "string") return undefined;
 	let text = copyright.replace(/\s+/g, " ").trim();
 	const licensed = text.match(/under (?:exclusive )?licen[cs]e to (.+)$/i);

@@ -15,7 +15,7 @@ export const listLayout = { left: 40, right: 40, title: 17, filter: 64, content:
 /** What was measured and moved, for the diagnostic report */
 export const nativeLayoutState = { lines: ["TIDAL's grid not adjusted yet"] };
 
-export const mainOf = (element?: Element | null) =>
+const mainOf = (element?: Element | null) =>
 	(element?.closest("main") as HTMLElement | null) ?? document.querySelector<HTMLElement>("main#main, main");
 
 /** The element that scrolls the page */
@@ -121,7 +121,7 @@ const GRID_ATTR = "data-fast-collection-grid";
 const CELL_ATTR = "data-fast-collection-cell";
 /** Space between two rows of covers (TIDAL's is larger) */
 const ROW_GAP = 8;
-export const gridState = { line: "TIDAL's grid not compacted yet" };
+const gridState = { line: "TIDAL's grid not compacted yet" };
 
 /**
  * TIDAL's grid fills the list's width: as many columns as fit at about TIDAL's cover size (the covers get a little

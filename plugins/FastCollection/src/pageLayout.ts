@@ -12,7 +12,7 @@ export const pageLayoutState = { lines: ["no list opened yet"] };
 const HIDDEN_ATTR = "data-fast-collection-page-hidden";
 const KEYS = ["display", "position", "justifyContent", "alignItems", "padding", "margin", "height"] as const;
 
-export const describeBox = (element: Element) => {
+const describeBox = (element: Element) => {
 	const className = typeof element.className === "string" ? element.className.slice(0, 60) : "";
 	return `<${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ""}${className ? ` class="${className}"` : ""}>`;
 };
