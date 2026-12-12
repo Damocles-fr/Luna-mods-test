@@ -129,21 +129,21 @@ export const DiscographyPage = () => {
 		const base = marker.getBoundingClientRect().top;
 		const box = button.getBoundingClientRect();
 		if (box.height === 0) return;
-		// Middle of the name's letters above the baseline, from the font TIDAL really uses
+		// Middle of the name's lowercase letters (x-height), from the font TIDAL really uses: capitals' middle looks too high
 		const text = title.querySelector("a") ?? title;
 		const font = getComputedStyle(text);
 		const context = document.createElement("canvas").getContext("2d");
-		let ascent = parseFloat(font.fontSize) * 0.72;
+		let ascent = parseFloat(font.fontSize) * 0.52;
 		if (context) {
 			context.font = `${font.fontStyle} ${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
-			const measured = context.measureText((text.textContent ?? "").replace(/[^A-Za-z0-9]/g, "") || "H").actualBoundingBoxAscent;
+			const measured = context.measureText("xoaesn").actualBoundingBoxAscent;
 			if (measured > 0) ascent = measured;
 		}
 		const shift = Math.round((base - ascent / 2 - (box.top + box.height / 2)) * 10) / 10;
 		if (Math.abs(shift) <= 40) button.style.transform = `translateY(${shift}px)`;
 		const titleBox = text.getBoundingClientRect();
 		const after = button.getBoundingClientRect();
-		discographyState.icon = `${Math.round(box.left - titleBox.right)}px right of the name, moved ${shift}px; name ${Math.round(titleBox.top)}-${Math.round(titleBox.bottom)}px, baseline ${Math.round(base)}px, letters ${Math.round(ascent)}px tall (${font.fontSize} ${font.fontFamily.slice(0, 30)}), icon ${Math.round(after.top)}-${Math.round(after.bottom)}px`;
+		discographyState.icon = `${Math.round(box.left - titleBox.right)}px right of the name, moved ${shift}px; name ${Math.round(titleBox.top)}-${Math.round(titleBox.bottom)}px, baseline ${Math.round(base)}px, lowercase ${Math.round(ascent)}px tall (${font.fontSize} ${font.fontFamily.slice(0, 30)}), icon ${Math.round(after.top)}-${Math.round(after.bottom)}px`;
 	}, []);
 	React.useLayoutEffect(alignIcon);
 
