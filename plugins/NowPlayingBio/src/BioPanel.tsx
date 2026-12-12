@@ -39,7 +39,7 @@ const updatedYear = (date?: string) => {
 };
 
 /** The picture's size from the settings, in pixels */
-const pictureSize = () => PICTURE_SIZES[storage.pictureSizeName] ?? PICTURE_SIZES.small;
+const pictureSize = () => PICTURE_SIZES[storage.pictureSizeName] ?? PICTURE_SIZES.medium;
 
 const muted: React.CSSProperties = { opacity: 0.6, fontSize: "0.85em" };
 
