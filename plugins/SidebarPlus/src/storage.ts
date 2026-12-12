@@ -39,9 +39,9 @@ export type CatalogPage = Omit<Shortcut, "enabled"> & { group: string; desc: str
  * Fixed, so the choice doesn't change from day to day.
  */
 export const CATALOG: CatalogPage[] = [
+	{ id: "recently-played", group: "Your listening", label: "Recently Played", path: home("CONTINUE_LISTEN_TO"), icon: "recent", desc: "TIDAL's Recently played shelf (it mixes in suggestions)" },
 	{ id: "favorite-artists", group: "Your listening", label: "Your Favorite Artists", path: home("YOUR_FAVORITE_ARTISTS"), icon: "star", builtIn: true, desc: "The artists you play the most" },
 	{ id: "most-listened", group: "Your listening", label: "My Most Listened", path: home("HISTORY_MIXES"), icon: "chart", builtIn: true, desc: "Your My Most Listened mixes: this month, past months, all time" },
-	{ id: "recently-played", group: "Your listening", label: "Recently Played", path: home("CONTINUE_LISTEN_TO"), icon: "recent", desc: "TIDAL's Recently played shelf (it mixes in suggestions)" },
 	{ id: "forgotten-favorites", group: "Your listening", label: "Your Forgotten Favorites", path: home("FORGOTTEN_FAVORITES"), icon: "history", desc: "Music you loved and haven't played in a while" },
 	{ id: "new-tracks", group: "Suggestions", label: "Suggested New Tracks", path: home("NEW_TRACK_SUGGESTIONS"), icon: "note", desc: "New tracks picked for you" },
 	{ id: "new-albums", group: "Suggestions", label: "Suggested New Albums", path: home("NEW_ALBUM_SUGGESTIONS"), icon: "album", builtIn: true, desc: "New releases picked for you" },
