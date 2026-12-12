@@ -30,6 +30,7 @@ A **History** entry, at the top of the plugin's entries, opens the list of track
   - Middle-click works with [Middle Click Queue](../MiddleClickQueue).
 - **Filter** by title, artist or album.
 - **Clear this session** / **Clear all**: each tab clears only its own plays. Click twice to confirm.
+- **Remove one play**: the small × at the right of a row takes it out of the history.
 - **What counts as played**
   - A track counts once it has played **10 seconds**. This is adjustable; a shorter track counts at half way.
   - Skipped tracks, and the paused track TIDAL restores at startup, stay out.

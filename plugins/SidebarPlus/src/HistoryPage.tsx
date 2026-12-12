@@ -1,7 +1,7 @@
 import { redux } from "@luna/lib";
 import React from "react";
 
-import { clearHistory, history, imageUrl, playAll, playNow, sessionStart, type Played } from "./history";
+import { clearHistory, history, imageUrl, playAll, playNow, removePlay, sessionStart, type Played } from "./history";
 import { navigate } from "./navigation";
 
 type Scope = "session" | "all";
@@ -81,6 +81,21 @@ const Row = ({ played, playing }: { played: Played; playing: boolean }) => {
 				<Link path={played.album?.id !== undefined ? `/album/${played.album.id}` : undefined}>{played.album?.title ?? ""}</Link>
 			</div>
 			<span className="sp-duration">{formatDuration(played.duration)}</span>
+			<button
+				className="sp-remove"
+				onClick={(event) => {
+					event.stopPropagation();
+					void removePlay(played);
+				}}
+				onDoubleClick={(event) => event.stopPropagation()}
+				title="Remove from the history"
+				aria-label="Remove from the history"
+				style={{ position: "static" }}
+			>
+				<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" style={{ display: "block", position: "static", margin: 0, width: "12px", height: "12px" }}>
+					<path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+				</svg>
+			</button>
 		</div>
 	);
 };
@@ -214,7 +229,7 @@ export const HISTORY_STYLES = `
 .sp-more { margin-top: 16px; }
 .sp-empty { opacity: .6; padding: 40px 0; }
 .sp-day h2 { font-size: 16px; font-weight: 600; opacity: .8; margin: 24px 0 6px; text-transform: capitalize; }
-.sp-row { display: grid; grid-template-columns: 64px 40px minmax(0, 3fr) minmax(0, 2fr) 56px; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 6px; user-select: none; }
+.sp-row { display: grid; grid-template-columns: 64px 40px minmax(0, 3fr) minmax(0, 2fr) 56px 24px; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 6px; user-select: none; }
 .sp-row:hover { background: rgba(255,255,255,.08); }
 .sp-time, .sp-duration { font-size: 13px; white-space: nowrap; opacity: .55; font-variant-numeric: tabular-nums; }
 .sp-duration { text-align: right; }
@@ -222,6 +237,9 @@ export const HISTORY_STYLES = `
 .sp-cover img { width: 100%; height: 100%; object-fit: cover; }
 .sp-play { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
 .sp-row:hover .sp-play { display: flex; }
+.sp-remove { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; opacity: .25; cursor: pointer; }
+.sp-row:hover .sp-remove { opacity: .6; }
+.sp-row .sp-remove:hover { opacity: 1; background: rgba(255,255,255,.12); }
 .sp-main { min-width: 0; }
 .sp-title, .sp-sub, .sp-album { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-title { font-size: 14px; font-weight: 500; }
