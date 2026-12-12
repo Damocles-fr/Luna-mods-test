@@ -147,22 +147,29 @@ export const startSidebar = (unloads: LunaUnloads, getEntries: () => Entry[]) =>
 		const selectors = [`[${HIDDEN_ATTR}]`];
 		if (storage.hidePurchases) selectors.push(`[data-test="sidebar-collection-purchases"]`, `[data-test="sidebar-purchases"]`);
 		if (storage.hideStudio) selectors.push(`[data-test="sidebar-studio"]`, `[data-test="sidebar-collection-studio"]`);
+		if (storage.hideExplore) selectors.push(`a[data-test="sidebar-explore"]`);
 		hideStyle.css = `${selectors.join(", ")} { display: none !important; }`;
 		scrollbarStyle.css = storage.hideScrollbar ? HIDDEN_SCROLLBAR_STYLE : "";
 	};
 
-	/** Hides Studio and Purchases, also when TIDAL names them differently than expected: by their words */
+	/** Hides Studio, Purchases and Explore, also when TIDAL names them differently than expected: by their words */
 	const hideAndRename = (root: HTMLElement) => {
 		const hidden: string[] = [];
 		const renamed: string[] = [];
 		const wantHidden = (text: string) =>
-			(storage.hideStudio && /^studio$/i.test(text)) || (storage.hidePurchases && /^(purchases|achats)$/i.test(text));
+			(storage.hideStudio && /^studio$/i.test(text)) ||
+			(storage.hidePurchases && /^(purchases|achats)$/i.test(text)) ||
+			(storage.hideExplore && /^(explore|explorer)$/i.test(text));
 
 		for (const row of root.querySelectorAll<HTMLElement>(`a, button, [role="menuitem"], [role="link"]`)) {
 			if (row.hasAttribute(ENTRY_ATTR) || row.closest(LIBRARY_LIST)) continue;
 			const text = (row.textContent ?? "").trim();
 			const test = row.getAttribute("data-test") ?? "";
-			const hide = wantHidden(text) || (storage.hideStudio && /studio/i.test(test)) || (storage.hidePurchases && /purchase/i.test(test));
+			const hide =
+				wantHidden(text) ||
+				(storage.hideStudio && /studio/i.test(test)) ||
+				(storage.hidePurchases && /purchase/i.test(test)) ||
+				(storage.hideExplore && test === "sidebar-explore");
 			if (hide) {
 				row.setAttribute(HIDDEN_ATTR, "");
 				hidden.push(describe(row));

@@ -11,7 +11,7 @@ Every feature can be switched off in the plugin's settings: **Luna Settings > Pl
 - **Shortcuts**: TIDAL pages that take several clicks to reach, one click away in the sidebar (21 to choose from).
 - **Track playing pages**: Related Artists, Related Albums and Artist Discography (albums, then EPs and singles), always for the track you're listening to.
 - **Scrolling sidebar**: with many entries, the whole sidebar scrolls as one block, like a page. Its scrollbar can be hidden.
-- **Clean up**: hide Studio and Purchases, rename Profiles to Artists.
+- **Clean up**: hide Explore, Studio and Purchases, rename Profiles to Artists.
 - **Compact pages**: Your Favorite Artists with 6 artists per row and no frame around their pictures; less space between the rows of the shortcuts' pages of covers.
 - **Diagnostic report**: one click copies what the plugin sees, to share when something breaks.
 
@@ -67,11 +67,11 @@ Sidebar entries for TIDAL pages. Their names are written the way TIDAL writes it
 
 These pages open for what you're listening to now, not for a fixed album.
 
-- **Artist Discography**: the plugin's own page with the albums, then the EPs and singles, of the artist playing (see below).
 - ★ **Related Artists**: artists related to the track playing.
 - **Related Albums**: albums related to the track playing.
+- **Artist Discography**: the plugin's own page with the albums, then the EPs and singles, of the artist playing (see below).
 
-The plugin asks TIDAL where these sections are for the album playing. When TIDAL has none for that album, its album page opens instead of an error page.
+For Related Artists and Related Albums, the plugin asks TIDAL where these sections are for the album playing. When TIDAL has none for that album, its album page opens instead of an error page.
 
 ### Artist Discography
 
@@ -110,8 +110,9 @@ When the entries don't all fit in the window, the whole sidebar scrolls as one b
 
 ## Clean up
 
-TIDAL's own sidebar entries. Each switch is on by default.
+TIDAL's own sidebar entries. Each switch is on by default, except Hide Explore and the scrollbar.
 
+- **Hide Explore** (off by default): TIDAL's Explore page, at the top.
 - **Hide Studio**: TIDAL's upload space for artists.
 - **Hide Purchases**: in Collection.
 - **Rename Profiles to Artists**: in Collection, the people and artists you follow.
