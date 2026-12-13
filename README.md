@@ -9,7 +9,7 @@
 
 <table>
 <tr>
-<td align="center" valign="top"><a href="screenshot/Popularity%20Meter.webp"><img src="screenshot/Popularity%20Meter.webp" height="180" alt="Popularity Meter, track lists"></a><br><sub><b>Popularity Meter</b> · track lists</sub></td>
+<td align="center" valign="top"><a href="screenshot/Popularity%20Meter.webp"><img src="screenshot/Popularity%20Meter.webp" height="180" alt="Popularity Meter, track lists"></a><br><sub><b>Popularity Meter</b> · (Giant Play button isn't mod-related, unfortunately)</sub></td>
 <td align="center" valign="top"><a href="screenshot/Popularity%20Meter%20Artist.webp"><img src="screenshot/Popularity%20Meter%20Artist.webp" height="180" alt="Popularity Meter, albums on an artist's page"></a><br><sub><b>Popularity Meter</b> · albums on an artist's page</sub></td>
 </tr>
 </table>
