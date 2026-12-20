@@ -11,6 +11,9 @@ export const FIELDS = [
 	"TIDAL_BPM",
 	"TIDAL_EXPLICIT",
 	"TIDAL_AI",
+	"TIDAL_ALBUMID",
+	"TIDAL_ALBUM_POPULARITY",
+	"TIDAL_ALBUM_TYPE",
 	"TIDAL_ARTISTID",
 	"TIDAL_ARTIST_POPULARITY",
 	"TIDAL_ARTIST_FOLLOWERS",
@@ -22,6 +25,9 @@ const SEP = "|";
 export const MP3TAG_FORMAT = ["%_path%", ...FIELDS.map((f) => `%${f}%`)].join(SEP);
 
 export type Decision = { write: boolean; reason: string; values?: Record<Field, string> };
+
+/** ALBUM / EP / SINGLE → Album / EP / Single */
+const albumType = (t?: string | null) => (!t ? "" : t === "EP" ? "EP" : t.charAt(0) + t.slice(1).toLowerCase());
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -36,6 +42,9 @@ const valuesOf = (r: TrackResult): Record<Field, string> => {
 		TIDAL_BPM: t.bpm ? String(t.bpm) : "",
 		TIDAL_EXPLICIT: t.explicit ? "Explicit" : "",
 		TIDAL_AI: t.ai ? "AI" : "",
+		TIDAL_ALBUMID: r.album?.id ?? "",
+		TIDAL_ALBUM_POPULARITY: r.album?.pop != null ? String(r.album.pop) : "",
+		TIDAL_ALBUM_TYPE: albumType(r.album?.type),
 		TIDAL_ARTISTID: r.artist?.id ?? "",
 		TIDAL_ARTIST_POPULARITY: r.artist?.pop != null ? String(r.artist.pop) : "",
 		TIDAL_ARTIST_FOLLOWERS: r.artist?.followers != null ? String(round3(r.artist.followers)) : "",
@@ -56,6 +65,13 @@ export const decide = (r: TrackResult): Decision => {
 	const recent = r.track.year !== undefined && r.track.year >= new Date().getFullYear() - 1;
 	const threshold = recent ? storage.recentThreshold : storage.oldThreshold;
 	if (diff >= threshold) return { write: true, reason: `${recent ? "recent" : "older"} track, ${diff} point(s)`, values };
+	// Album and artist values: rewrite on their own only for a real move (5 points, or 10 % more or fewer followers)
+	const moved = (f: Field, points: number) => old[f] && values[f] && Math.abs(Number(values[f]) - Number(old[f])) >= points;
+	if (moved("TIDAL_ALBUM_POPULARITY", 5)) return { write: true, reason: "album popularity moved 5 points or more", values };
+	if (moved("TIDAL_ARTIST_POPULARITY", 5)) return { write: true, reason: "artist popularity moved 5 points or more", values };
+	const oldF = Number(old.TIDAL_ARTIST_FOLLOWERS);
+	const newF = Number(values.TIDAL_ARTIST_FOLLOWERS);
+	if (oldF > 0 && newF > 0 && Math.abs(newF - oldF) / oldF >= 0.1) return { write: true, reason: "artist followers moved 10 % or more", values };
 	// A field we have now but the file doesn't (new in a later plugin version)
 	const missing = FIELDS.filter((f) => f !== "TIDAL_POPULARITY_DATE" && !old[f] && values[f]);
 	if (missing.length) return { write: true, reason: `missing: ${missing.join(", ")}`, values };
@@ -101,6 +117,9 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 		"tidal title",
 		"tidal version",
 		"tidal isrc",
+		"album popularity",
+		"album type",
+		"tidal album",
 		"error or note",
 	];
 	const lines = rows.map(({ r, d }) =>
@@ -120,6 +139,9 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 			r.chosen?.title ?? "",
 			r.chosen?.version ?? "",
 			r.chosen?.isrc ?? "",
+			r.album?.pop ?? "",
+			albumType(r.album?.type),
+			r.album ? `${r.album.title} (${r.album.id}, by ${r.album.via})` : "",
 			r.error ?? r.note ?? "",
 		]
 			.map(csvCell)

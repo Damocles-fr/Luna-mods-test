@@ -1,3 +1,4 @@
+import { matchAlbums, type AlbumResult } from "./albums";
 import type { LocalTrack } from "./library";
 import { kindsOf, norm, normFull, normName, sameKinds } from "./normalize";
 import { logLine } from "./status";
@@ -26,6 +27,8 @@ export type TrackResult = {
 	error?: string;
 	/** Why nothing was searched */
 	note?: string;
+	/** TIDAL album of the file's local album */
+	album?: AlbumResult;
 };
 
 export type GroupStats = {
@@ -33,7 +36,8 @@ export type GroupStats = {
 	artistFrom?: "isrc" | "search" | "search+catalogue";
 	pages: number;
 	complete: boolean;
-	requests?: number;
+	/** Pages of the artist's albums */
+	albumPages?: number;
 };
 
 /** Kinds of a TIDAL version ("live", "remix"...), empty for the studio song and its remasters / editions */
@@ -229,5 +233,7 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 			logLine(`Search failed for ${local.title}: ${result.error}`);
 		}
 	}
+	// 7. Albums (popularity of the most popular edition, type, id)
+	await matchAlbums(results, artist, stats);
 	return { results, stats };
 };

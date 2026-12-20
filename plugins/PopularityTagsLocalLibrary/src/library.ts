@@ -11,6 +11,8 @@ export type LocalTrack = {
 	albumArtist: string;
 	album: string;
 	isrcs: string[];
+	/** UPC / barcode of its album (from UPC or BARCODE) */
+	upcs: string[];
 	/** TIDAL id from a TIDAL link in COMMENT */
 	commentId?: string;
 	/** Release year (from ORIGINALDATE, DATE, YEAR...), for the "recent track" rule */
@@ -63,6 +65,7 @@ const toLocal = (r: TagResult): LocalTrack | undefined => {
 		albumArtist: albumArtistTag,
 		album: first(f, "ALBUM"),
 		isrcs: isrcsOf(f.ISRC),
+		upcs: [...new Set([...(f.UPC ?? []), ...(f.BARCODE ?? [])].flatMap((v) => v.match(/\d{8,14}/g) ?? []))],
 		commentId: tidalIdOf([...(f.COMMENT ?? []), ...(f.DESCRIPTION ?? [])]),
 		year: yearOf(f),
 		old,

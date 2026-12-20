@@ -217,6 +217,59 @@ export const searchTrackIds = async (query: string) => {
 	return includedOf(doc, "tracks").map((t) => ({ id: String(t.id), title: t.attributes?.title ?? "", version: t.attributes?.version ?? null }));
 };
 
+/** Album as the plugin uses it */
+export type TidalAlbum = { id: string; title: string; version: string | null; type: string | null; pop: number | null; barcode: string | null };
+export const toAlbum = (r: JsonApiResource): TidalAlbum => {
+	const a = r.attributes ?? {};
+	return {
+		id: String(r.id),
+		title: a.title ?? "",
+		version: a.version ?? null,
+		type: a.albumType ?? a.type ?? null,
+		pop: typeof a.popularity === "number" ? Math.round(a.popularity * 100) : null,
+		barcode: a.barcodeId ?? null,
+	};
+};
+
+/** Barcode variants: TIDAL may store a 12-digit UPC as 13 digits with a leading 0, or the other way round */
+const barcodeVariants = (code: string) => {
+	const v = new Set([code]);
+	if (code.length === 13 && code.startsWith("0")) v.add(code.slice(1));
+	if (code.length === 12) v.add("0" + code);
+	return [...v];
+};
+
+/** Albums by barcode (UPC/EAN), WW, 20 per request. Returns barcode as given → album */
+export const albumsByBarcode = async (codes: string[]) => {
+	const byCode = new Map<string, TidalAlbum>();
+	const variantOf = new Map<string, string>();
+	for (const c of codes) for (const v of barcodeVariants(c)) variantOf.set(v, c);
+	await Promise.all(
+		chunks([...variantOf.keys()], 20).map(async (chunk) => {
+			const doc = await get(`/albums?countryCode=${WW}&filter[barcodeId]=${chunk.join(",")}`);
+			for (const a of dataOf(doc).map(toAlbum)) {
+				const original = a.barcode ? variantOf.get(a.barcode) : undefined;
+				if (original && !byCode.has(original)) byCode.set(original, a);
+			}
+		}),
+	);
+	return byCode;
+};
+
+/** An artist's albums, EPs and singles (WW) */
+export const artistAlbums = async (artistId: string, maxPages = 60) => {
+	const albums: TidalAlbum[] = [];
+	let path: string | undefined = `/artists/${artistId}/relationships/albums?countryCode=${WW}&include=albums`;
+	let pages = 0;
+	while (path && pages < maxPages) {
+		const doc = await get(path);
+		pages++;
+		for (const a of includedOf(doc, "albums")) albums.push(toAlbum(a));
+		path = nextPath(doc?.links?.next);
+	}
+	return { albums, pages, complete: !path };
+};
+
 /** An artist's whole catalogue (WW), one copy per recording (collapseBy=FINGERPRINT keeps the most popular copy) */
 export const catalogue = async (artistId: string, maxPages = 150) => {
 	const tracks: TidalTrack[] = [];

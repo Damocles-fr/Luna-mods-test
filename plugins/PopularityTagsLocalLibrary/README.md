@@ -1,6 +1,6 @@
 # Popularity Tags for Local Library
 
-`@damocles-fr/popularity-tags-local-library` · **Dev 0.3.0** (dev store only)
+`@damocles-fr/popularity-tags-local-library` · **Dev 0.4.0** (dev store only)
 
 TIDAL popularity for the music files on your disk. The plugin reads the tags of your `.flac` and `.mp3` files, finds the most popular TIDAL version of each song (worldwide score, 0 to 100) and writes a text file that **Mp3tag** imports into your files. The plugin itself never changes a music file.
 
@@ -33,7 +33,8 @@ The disk access is all in two files, [`files.native.ts`](src/files.native.ts) an
      - Only the words in brackets, after " - " and in TIDAL's version field are used for this, so a song called "Live Forever" stays a studio song.
      - Generic titles (Intro, Interlude, Untitled…) are matched only through their own ISRC or TIDAL link.
      - An ISRC that belongs to another artist is ignored.
-   - a text search, only for files not found that way.
+   - a text search, only for files not found that way;
+   - the TIDAL album of each local album (files of one folder with the same ALBUM tag): by its barcode (`UPC` / `BARCODE` tag), else by its title in the artist's discography. Its popularity is that of the album's most popular edition (deluxe, remaster, anniversary…); live, remix or acoustic albums only match an album of the same kind, and a single with the same name is ignored for a local album of 3 files or more.
 3. **Writes the result files** in the output folder:
    - `mp3tag-import-<date>.txt`: one line per file to update, for Mp3tag;
    - `report-<date>.csv`: every file, what was found, old and new value, written or not and why;
@@ -43,21 +44,24 @@ The disk access is all in two files, [`files.native.ts`](src/files.native.ts) an
 
 Only these fields are written (by Mp3tag), none of your other fields:
 
-| Field                                                                 | Content                                                                            |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `TIDAL_POPULARITY_WW`                                                 | Worldwide popularity of the song's most popular version, 0 to 100                  |
-| `TIDAL_TRACKID`                                                       | TIDAL id of that version                                                           |
-| `TIDAL_POPULARITY_DATE`                                               | Date of the value (YYYY-MM-DD)                                                     |
-| `TIDAL_KEY`                                                           | Musical key, e.g. `Am`, `F#`, `Eb`                                                 |
-| `TIDAL_BPM`                                                           | Tempo                                                                              |
-| `TIDAL_EXPLICIT`                                                      | `Explicit` when the track is explicit, otherwise empty                             |
-| `TIDAL_AI`                                                            | `AI` when TIDAL marks the track as AI-generated, otherwise empty                   |
-| `TIDAL_ARTISTID`, `TIDAL_ARTIST_POPULARITY`, `TIDAL_ARTIST_FOLLOWERS` | The album artist on TIDAL (followers rounded to 3 figures). Empty for compilations |
+| Field                                                                 | Content                                                                                                  |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `TIDAL_POPULARITY_WW`                                                 | Worldwide popularity of the song's most popular version, 0 to 100                                        |
+| `TIDAL_TRACKID`                                                       | TIDAL id of that version                                                                                 |
+| `TIDAL_POPULARITY_DATE`                                               | Date of the value (YYYY-MM-DD)                                                                           |
+| `TIDAL_KEY`                                                           | Musical key, e.g. `Am`, `F#`, `Eb`                                                                       |
+| `TIDAL_BPM`                                                           | Tempo                                                                                                    |
+| `TIDAL_EXPLICIT`                                                      | `Explicit` when the track is explicit, otherwise empty                                                   |
+| `TIDAL_AI`                                                            | `AI` when TIDAL marks the track as AI-generated, otherwise empty                                         |
+| `TIDAL_ALBUMID`                                                       | TIDAL id of the album (the edition with the same barcode or title, else the most popular edition)        |
+| `TIDAL_ALBUM_POPULARITY`                                              | Worldwide popularity of the album's most popular edition, 0 to 100, the same in every track of the album |
+| `TIDAL_ALBUM_TYPE`                                                    | `Album`, `EP` or `Single`                                                                                |
+| `TIDAL_ARTISTID`, `TIDAL_ARTIST_POPULARITY`, `TIDAL_ARTIST_FOLLOWERS` | The album artist on TIDAL (followers rounded to 3 figures). Empty for compilations                       |
 
 ## When a file is rewritten
 
 - No value yet, or 0: always.
-- **Normal** rule: tracks from this year or last year are rewritten when the score moved by 1 point or more, older tracks from 4 points. Both thresholds are adjustable. A file is also rewritten when one of the fields above is missing.
+- **Normal** rule: tracks from this year or last year are rewritten when the score moved by 1 point or more, older tracks from 4 points. Both thresholds are adjustable. A file is also rewritten when one of the fields above is missing, when the album or artist popularity moved by 5 points or more, or when the artist's followers moved by 10 % or more.
 - **Exact** rule: every difference.
 
 ## Use
