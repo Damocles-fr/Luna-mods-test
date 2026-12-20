@@ -1,6 +1,6 @@
 # Popularity Tags for Local Library
 
-`@damocles-fr/popularity-tags-local-library` · **Dev 0.5.0** (dev store only)
+`@damocles-fr/popularity-tags-local-library` · **Dev 0.5.1** (dev store only)
 
 TIDAL popularity for the music files on your disk. The plugin reads the tags of your `.flac` and `.mp3` files, finds the most popular TIDAL version of each song (worldwide score, 0 to 100) and writes a text file that **Mp3tag** imports into your files. The plugin itself never changes a music file.
 
@@ -79,6 +79,7 @@ Only these fields are written (by Mp3tag), none of your other fields:
 - No value yet, or 0: always.
 - **Normal** rule: tracks from this year or last year are rewritten when the score moved by 1 point or more, older tracks from 4 points. Both thresholds are adjustable. A file is also rewritten when one of the fields above is missing, when the album or artist popularity moved by 5 points or more, or when the artist's followers moved by 10 % or more.
 - **Exact** rule: every difference (the thresholds are then not used and greyed out).
+- **One album value per local album, one artist value per artist.** All the files of a local album (same folder, same ALBUM tag) always hold the same album values, and all the files of one TIDAL artist the same artist values. The album value changes for all its files at once (Normal rule: 5 points or more; Exact rule: any difference) or for none; a newly added file gets the value its album already has. A file whose song wasn't found on TIDAL still gets the album and artist values, its other fields left as they are.
 - An album or artist that isn't found this time (album removed from TIDAL, search miss) never erases the values a file already has: they are kept as they are.
 
 ## Use

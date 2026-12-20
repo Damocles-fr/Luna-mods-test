@@ -2,7 +2,7 @@ import { completeAlbums } from "./albums";
 import { checkFolders, writeOutputFile } from "./files.native";
 import { groupTracks, scanLibrary, type LocalTrack } from "./library";
 import { matchGroup, type GroupStats, type TrackResult } from "./match";
-import { decide, importFile, MP3TAG_FORMAT, reportFile, setting, thresholds } from "./output";
+import { decideAll, importFile, MP3TAG_FORMAT, reportFile, setting, thresholds } from "./output";
 import { quickEligible, refreshKnown } from "./quick";
 import { logLine, setDetail, setErrors, setPhase, setProgress, setRunning, status } from "./status";
 import { folderList, storage } from "./storage";
@@ -165,7 +165,7 @@ export const run = async (mode: RunMode) => {
 
 		// 3. Result files
 		setPhase("Writing the result files");
-		const rows = results.map((r) => ({ r, d: decide(r) }));
+		const rows = decideAll(results);
 		const albumsBy: Record<string, number> = {};
 		for (const r of results) if (r.album) albumsBy[r.album.via] = (albumsBy[r.album.via] ?? 0) + 1;
 		const toWrite = rows.filter(({ d }) => d.write).length;

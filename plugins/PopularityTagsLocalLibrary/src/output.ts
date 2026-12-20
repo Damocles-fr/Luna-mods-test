@@ -1,3 +1,4 @@
+import { localAlbumKey } from "./albums";
 import type { TrackResult } from "./match";
 import { keyOf, round3 } from "./normalize";
 import { storage } from "./storage";
@@ -57,6 +58,14 @@ const valuesOf = (r: TrackResult): Record<Field, string> => {
 		TIDAL_MOOD: (t.mood ?? []).join("; "),
 		TIDAL_EXPLICIT: t.explicit ? "Explicit" : "",
 		TIDAL_AI: t.ai ? "AI" : "",
+		...groupValues(r),
+	};
+	return values;
+};
+
+/** Album and artist fields of a file (also for a file whose track was not found) */
+const groupValues = (r: TrackResult) => {
+	const values: Record<(typeof ALBUM_FIELDS)[number] | (typeof ARTIST_FIELDS)[number], string> = {
 		TIDAL_ALBUMID: r.album?.id ?? "",
 		TIDAL_ALBUM_POPULARITY: r.album?.pop != null ? String(r.album.pop) : "",
 		TIDAL_ALBUM_TYPE: albumType(r.album?.type),
@@ -96,6 +105,80 @@ export const decide = (r: TrackResult): Decision => {
 	const missing = FIELDS.filter((f) => f !== "TIDAL_POPULARITY_DATE" && !old[f] && values[f]);
 	if (missing.length) return { write: true, reason: `missing: ${missing.join(", ")}`, values };
 	return { write: false, reason: `below threshold (${diff} < ${threshold})` };
+};
+
+type Row = { r: TrackResult; d: Decision };
+
+/**
+ * One value for all the files of a local album (same folder, same ALBUM tag), and for all the files of one TIDAL artist.
+ * Files are decided one by one first, so without this, a file rewritten for its own track (or newly added) would get this
+ * month's album value while the other files of the album keep last month's. Here the album value changes for every file
+ * of the album at once (Exact rule: any difference; Normal rule: 5 points or more, or 10 % of followers), or for none:
+ * - a file written anyway gets the album's value;
+ * - a file whose album value differs from the album's value is written too, its own track values left as they are
+ *   (also a file whose track was not found on TIDAL).
+ */
+const align = (
+	rows: Row[],
+	fields: readonly Field[],
+	keyOf: (r: TrackResult) => string,
+	changed: (n: string[], o: string[]) => boolean,
+	what: string,
+) => {
+	const groups = new Map<string, Row[]>();
+	for (const row of rows) {
+		const key = keyOf(row.r);
+		if (key) (groups.get(key) ?? groups.set(key, []).get(key)!).push(row);
+	}
+	const joined = (rec: Record<string, string>) => fields.map((f) => rec[f] ?? "").join("|");
+	const mostCommon = (list: string[]) => {
+		const n = new Map<string, number>();
+		for (const x of list) n.set(x, (n.get(x) ?? 0) + 1);
+		return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+	};
+	for (const group of groups.values()) {
+		const fresh = mostCommon(group.map(({ r }) => joined(groupValues(r))).filter((v) => !v.startsWith("|")));
+		if (!fresh) continue;
+		const old = mostCommon(group.map(({ r }) => joined(r.track.old)).filter((v) => !v.startsWith("|")));
+		const target = !old || changed(fresh.split("|"), old.split("|")) ? fresh : old;
+		const values = target.split("|");
+		for (const row of group) {
+			if (row.d.write && row.d.values) {
+				fields.forEach((f, i) => (row.d.values![f] = values[i]));
+			} else if (joined(row.r.track.old) !== target) {
+				// Only the group fields change: the file's own track fields are written back as they are
+				const v = Object.fromEntries(FIELDS.map((f) => [f, row.r.track.old[f] ?? ""])) as Record<Field, string>;
+				fields.forEach((f, i) => (v[f] = values[i]));
+				row.d = { write: true, reason: `${what} value aligned with the other files${row.d.reason ? ` (track: ${row.d.reason})` : ""}`, values: v };
+			}
+		}
+	}
+};
+
+const moved = (n: string, o: string, points: number) => n !== "" && o !== "" && Math.abs(Number(n) - Number(o)) >= points;
+
+/** Decisions for every file, then one album value per local album and one artist value per artist */
+export const decideAll = (results: TrackResult[]): Row[] => {
+	const rows = results.map((r) => ({ r, d: decide(r) }));
+	const exact = storage.writeMode === "exact";
+	align(
+		rows,
+		ALBUM_FIELDS,
+		localAlbumKey,
+		(n, o) => (exact ? n.join("|") !== o.join("|") : moved(n[1], o[1], 5) || (o[1] === "" && n[1] !== "")),
+		"album",
+	);
+	align(
+		rows,
+		ARTIST_FIELDS,
+		(r) => r.artist?.id ?? r.track.old.TIDAL_ARTISTID ?? "",
+		(n, o) =>
+			exact
+				? n.join("|") !== o.join("|")
+				: moved(n[1], o[1], 5) || (Number(o[2]) > 0 && Number(n[2]) > 0 && Math.abs(Number(n[2]) - Number(o[2])) / Number(o[2]) >= 0.1),
+		"artist",
+	);
+	return rows;
 };
 
 /** Lines for Mp3tag's Convert > Text file - Tag, matched to files by %_path% */
