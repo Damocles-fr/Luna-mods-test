@@ -47,7 +47,11 @@ importers:
 
   plugins/MiddleClickQueue: {}
 
+  plugins/NowPlayingBio: {}
+
   plugins/PopularityMeter: {}
+
+  plugins/PopularityTagsLocalLibrary: {}
 
   plugins/SidebarPlus: {}
 

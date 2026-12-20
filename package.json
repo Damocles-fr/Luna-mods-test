@@ -18,7 +18,8 @@
 		"@damocles-fr/middle-click-queue",
 		"@damocles-fr/fullscreen-button",
 		"@damocles-fr/exclusive-output-switch",
-		"@damocles-fr/now-playing-bio"
+		"@damocles-fr/now-playing-bio",
+		"@damocles-fr/popularity-tags-local-library"
 	],
 	"type": "module",
 	"scripts": {
