@@ -38,15 +38,13 @@ const mainArtist = (artist: string) =>
 		.replace(/\s+(feat\.?|ft\.?|featuring)\s.*$/i, "")
 		.trim();
 
+/** Release year of the song: the original date first (a 2025 remaster of a 1970 song is not a recent track) */
 const yearOf = (fields: Record<string, string[]>) => {
-	let best: number | undefined;
 	for (const n of ["ORIGINALDATE", "ORIGINALYEAR", "ORIGYEAR", "RELEASEDATE", "DATE", "YEAR"]) {
-		for (const v of fields[n] ?? []) {
-			const m = /\b(19|20)\d{2}\b/.exec(v);
-			if (m) best = Math.max(best ?? 0, Number(m[0]));
-		}
+		const years = (fields[n] ?? []).map((v) => /\b(19|20)\d{2}\b/.exec(v)?.[0]).filter((y): y is string => !!y);
+		if (years.length) return Math.min(...years.map(Number));
 	}
-	return best;
+	return undefined;
 };
 
 const toLocal = (r: TagResult): LocalTrack | undefined => {

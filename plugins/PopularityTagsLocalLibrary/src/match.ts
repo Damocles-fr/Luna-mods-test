@@ -28,7 +28,7 @@ export type TrackResult = {
 	/** Album artist on TIDAL (for compilations: the track's main artist) */
 	artist?: TidalArtist;
 	error?: string;
-	/** Why nothing was searched */
+	/** Why the file was left empty, or a remark on the match (version details differ, title close...) */
 	note?: string;
 	/** TIDAL album of the file's local album */
 	album?: AlbumResult;
@@ -158,6 +158,7 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 	}
 	const byTitle = new Map<string, TidalTrack[]>();
 	const byIsrc = new Map<string, TidalTrack[]>();
+	const inCatalogue = new Set(catTracks.map((t) => t.id));
 	for (const t of catTracks) {
 		const k = norm(t.title);
 		(byTitle.get(k) ?? byTitle.set(k, []).get(k)!).push(t);
@@ -183,8 +184,10 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 	const results: TrackResult[] = [];
 	const toSearch: TrackResult[] = [];
 	for (const local of tracks) {
-		const exact = new Map<string, TidalTrack>(); // same recording as the file (its ISRC or its id): always kept
-		const byName = new Map<string, TidalTrack>();
+		const exact = new Map<string, TidalTrack>(); // same recording as the file (its ISRC or its TIDAL link): always kept
+		const byName = new Map<string, TidalTrack>(); // versions of the song with the same title and the same kind
+		const localKinds = kindsOf(local.title);
+		const other = localKinds.size > 0;
 		const generic = GENERIC.test(norm(local.title));
 		const titles = new Set(generic ? [] : [norm(local.title)]);
 		const ownAlbums: NonNullable<TrackResult["ownAlbums"]> = [];
@@ -205,17 +208,19 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 				if (!generic) titles.add(norm(t.title));
 			}
 		}
-		for (const id of [local.commentId, local.old.TIDAL_TRACKID]) {
-			const hit = id ? byId.get(id) : undefined;
-			if (hit && (norm(hit.title) === norm(local.title) || titles.has(norm(hit.title)) || (hit.isrc && local.isrcs.includes(hit.isrc)))) {
-				exact.set(hit.id, hit);
-				// The TIDAL link in COMMENT is the file's own track, so its album is the file's album (TIDAL_TRACKID may be another version)
-				if (id === local.commentId) for (const album of albumsOf(hit, idBatch)) ownAlbums.unshift({ album, via: "link" });
-			}
+		const sameSong = (t: TidalTrack) =>
+			norm(t.title) === norm(local.title) || titles.has(norm(t.title)) || (!!t.isrc && local.isrcs.includes(t.isrc));
+		// The TIDAL link in COMMENT is the file's own track: its album is the file's album
+		const linked = local.commentId ? byId.get(local.commentId) : undefined;
+		if (linked && sameSong(linked)) {
+			exact.set(linked.id, linked);
+			for (const album of albumsOf(linked, idBatch)) ownAlbums.unshift({ album, via: "link" });
 		}
-		const localKinds = kindsOf(local.title);
-		const other = localKinds.size > 0;
 		for (const title of titles) for (const t of byTitle.get(title) ?? []) if (sameKind(localKinds, t)) byName.set(t.id, t);
+		// TIDAL_TRACKID from an earlier run: the version that gave the file its score, one candidate among the others
+		// (it may be another version of the song, so only when it is of the same kind: a rule change is followed)
+		const previous = local.old.TIDAL_TRACKID ? byId.get(local.old.TIDAL_TRACKID) : undefined;
+		if (previous && !exact.has(previous.id) && sameSong(previous) && sameKind(localKinds, previous)) byName.set(previous.id, previous);
 
 		// A different version (live, acoustic, remix...): its own recording (its ISRC or TIDAL id) when known,
 		// else the same version by name ("Get Out (Hansa Session)"), else any version of that kind
@@ -237,7 +242,7 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 				(a, b) => popOf(b) - popOf(a) || Number(!!b.isrc && local.isrcs.includes(b.isrc)) - Number(!!a.isrc && local.isrcs.includes(a.isrc)),
 			);
 			result.chosen = withPop[0];
-			result.source = byName.has(result.chosen.id)
+			result.source = inCatalogue.has(result.chosen.id)
 				? "catalogue"
 				: bestByIsrc.get(result.chosen.isrc ?? "")?.id === result.chosen.id
 					? "isrc"

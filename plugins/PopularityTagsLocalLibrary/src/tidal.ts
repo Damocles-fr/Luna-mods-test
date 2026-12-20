@@ -236,7 +236,7 @@ export const artistsById = async (ids: string[]) => {
 	return artists;
 };
 
-/** Artists found by a name search (FR). The order of the results is lost, so callers compare names */
+/** Artists found by a name search (FR), read without their ranking: callers compare names */
 export const searchArtists = async (name: string) => {
 	const doc = await get(
 		`/searchResults?countryCode=${SEARCH_CC}&explicitFilter=INCLUDE&filter[query]=${encodeURIComponent(name)}&include=artists`,

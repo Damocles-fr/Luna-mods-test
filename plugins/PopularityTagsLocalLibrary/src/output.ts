@@ -26,6 +26,7 @@ type Field = (typeof FIELDS)[number];
 const SEP = "|";
 export const MP3TAG_FORMAT = ["%_path%", ...FIELDS.map((f) => `%${f}%`)].join(SEP);
 
+/** values: what the file would get (also when it is not written: a group change may still write it) */
 export type Decision = { write: boolean; reason: string; values?: Record<Field, string> };
 
 /** ALBUM / EP / SINGLE → Album / EP / Single */
@@ -45,6 +46,10 @@ export const thresholds = () => ({
 
 const ALBUM_FIELDS = ["TIDAL_ALBUMID", "TIDAL_ALBUM_POPULARITY", "TIDAL_ALBUM_TYPE"] as const;
 const ARTIST_FIELDS = ["TIDAL_ARTISTID", "TIDAL_ARTIST_POPULARITY", "TIDAL_ARTIST_FOLLOWERS"] as const;
+/** Fields of the track itself (the date only follows a write) */
+const TRACK_FIELDS = FIELDS.filter(
+	(f) => f !== "TIDAL_POPULARITY_DATE" && !(ALBUM_FIELDS as readonly string[]).includes(f) && !(ARTIST_FIELDS as readonly string[]).includes(f),
+);
 
 const valuesOf = (r: TrackResult): Record<Field, string> => {
 	const t = r.chosen!;
@@ -80,43 +85,36 @@ const groupValues = (r: TrackResult) => {
 	return values;
 };
 
-/** Should this file be rewritten? Empty or 0 always; recent tracks from 1 point; older tracks from 4 points (settings) */
+/** Should this file be rewritten for its own track values? Empty or 0 always; recent tracks from 1 point; older tracks from
+ * 4 points (settings). Album and artist values are decided for the whole album / artist afterwards (decideAll) */
 export const decide = (r: TrackResult): Decision => {
 	if (!r.chosen || r.chosen.pop === null) return { write: false, reason: r.error ? "error" : (r.note ?? "not found") };
 	const values = valuesOf(r);
 	const old = r.track.old;
 	const oldPop = Number(old.TIDAL_POPULARITY_WW);
 	if (!old.TIDAL_POPULARITY_WW || !Number.isFinite(oldPop) || oldPop === 0) return { write: true, reason: "new", values };
-	const changed = FIELDS.filter((f) => f !== "TIDAL_POPULARITY_DATE" && (old[f] ?? "") !== values[f]);
-	if (changed.length === 0) return { write: false, reason: "unchanged" };
+	const changed = TRACK_FIELDS.filter((f) => (old[f] ?? "") !== values[f]);
+	if (changed.length === 0) return { write: false, reason: "unchanged", values };
 	if (storage.writeMode === "exact") return { write: true, reason: `changed: ${changed.join(", ")}`, values };
 	const diff = Math.abs(Number(values.TIDAL_POPULARITY_WW) - oldPop);
 	const recent = r.track.year !== undefined && r.track.year >= new Date().getFullYear() - 1;
 	const threshold = recent ? thresholds().recent : thresholds().old;
 	if (diff >= threshold) return { write: true, reason: `${recent ? "recent" : "older"} track, ${diff} point(s)`, values };
-	// Album and artist values: rewrite on their own only for a real move (5 points, or 10 % more or fewer followers)
-	const moved = (f: Field, points: number) => old[f] && values[f] && Math.abs(Number(values[f]) - Number(old[f])) >= points;
-	if (moved("TIDAL_ALBUM_POPULARITY", 5)) return { write: true, reason: "album popularity moved 5 points or more", values };
-	if (moved("TIDAL_ARTIST_POPULARITY", 5)) return { write: true, reason: "artist popularity moved 5 points or more", values };
-	const oldF = Number(old.TIDAL_ARTIST_FOLLOWERS);
-	const newF = Number(values.TIDAL_ARTIST_FOLLOWERS);
-	if (oldF > 0 && newF > 0 && Math.abs(newF - oldF) / oldF >= 0.1) return { write: true, reason: "artist followers moved 10 % or more", values };
-	// A field we have now but the file doesn't (new in a later plugin version)
-	const missing = FIELDS.filter((f) => f !== "TIDAL_POPULARITY_DATE" && !old[f] && values[f]);
+	// A field TIDAL has now but the file doesn't (new in a later plugin version, or new on TIDAL)
+	const missing = changed.filter((f) => !old[f] && values[f]);
 	if (missing.length) return { write: true, reason: `missing: ${missing.join(", ")}`, values };
-	return { write: false, reason: `below threshold (${diff} < ${threshold})` };
+	return { write: false, reason: `below threshold (${diff} < ${threshold})`, values };
 };
 
 type Row = { r: TrackResult; d: Decision };
 
 /**
- * One value for all the files of a local album (same folder, same ALBUM tag), and for all the files of one TIDAL artist.
- * Files are decided one by one first, so without this, a file rewritten for its own track (or newly added) would get this
- * month's album value while the other files of the album keep last month's. Here the album value changes for every file
- * of the album at once (Exact rule: any difference; Normal rule: 5 points or more, or 10 % of followers), or for none:
- * - a file written anyway gets the album's value;
- * - a file whose album value differs from the album's value is written too, its own track values left as they are
- *   (also a file whose track was not found on TIDAL).
+ * One value for all the files of a local album (same folder, same ALBUM tag), and one for all the files of a TIDAL artist.
+ * The value changes for every file at once, or for none (Exact rule: any difference; Normal rule: popularity moved
+ * 5 points or more, or followers 10 %); a file added later gets the value the others already have:
+ * - a file written for its own track gets the group's value;
+ * - a file whose group value differs is written too, its own track values left as they are (also a file whose song
+ *   was not found on TIDAL: ALBUMARTIST and ALBUM are trusted).
  */
 const align = (
 	rows: Row[],
@@ -124,7 +122,6 @@ const align = (
 	keyOf: (r: TrackResult) => string,
 	changed: (n: string[], o: string[]) => boolean,
 	what: string,
-	foundAlbums: Set<string>,
 ) => {
 	const groups = new Map<string, Row[]>();
 	for (const row of rows) {
@@ -144,14 +141,17 @@ const align = (
 		const target = !old || changed(fresh.split("|"), old.split("|")) ? fresh : old;
 		const values = target.split("|");
 		for (const row of group) {
-			if (row.d.write && row.d.values) {
-				fields.forEach((f, i) => (row.d.values![f] = values[i]));
-			} else if (joined(row.r.track.old) !== target && (row.r.chosen || foundAlbums.has(localAlbumKey(row.r)))) {
-				// (a file not found gets the values only when songs of its local album were found: a lone misfiled file gets nothing)
-				// Only the group fields change: the file's own track fields are written back as they are
-				const v = Object.fromEntries(FIELDS.map((f) => [f, row.r.track.old[f] ?? ""])) as Record<Field, string>;
+			if (row.d.write) {
+				if (row.d.values) fields.forEach((f, i) => (row.d.values![f] = values[i]));
+			} else if (joined(row.r.track.old) !== target) {
+				// Written for the group: with the track's current values when it was found (the file is rewritten anyway),
+				// else with its own track values left as they are
+				const v = row.d.values ?? (Object.fromEntries(FIELDS.map((f) => [f, row.r.track.old[f] ?? ""])) as Record<Field, string>);
 				fields.forEach((f, i) => (v[f] = values[i]));
-				row.d = { write: true, reason: `${what} value aligned with the other files${row.d.reason ? ` (track: ${row.d.reason})` : ""}`, values: v };
+				row.d = { write: true, reason: `${what} (track: ${row.d.reason})`, values: v };
+			} else if (row.d.values) {
+				// Not written: the report shows the group values the file keeps
+				fields.forEach((f, i) => (row.d.values![f] = values[i]));
 			}
 		}
 	}
@@ -163,15 +163,12 @@ const moved = (n: string, o: string, points: number) => n !== "" && o !== "" && 
 export const decideAll = (results: TrackResult[]): Row[] => {
 	const rows = results.map((r) => ({ r, d: decide(r) }));
 	const exact = storage.writeMode === "exact";
-	const foundAlbums = new Set(results.filter((r) => r.chosen).map(localAlbumKey));
-	foundAlbums.delete("");
 	align(
 		rows,
 		ALBUM_FIELDS,
 		localAlbumKey,
 		(n, o) => (exact ? n.join("|") !== o.join("|") : moved(n[1], o[1], 5) || (o[1] === "" && n[1] !== "")),
-		"album",
-		foundAlbums,
+		"album values aligned with the rest of the album",
 	);
 	align(
 		rows,
@@ -181,8 +178,7 @@ export const decideAll = (results: TrackResult[]): Row[] => {
 			exact
 				? n.join("|") !== o.join("|")
 				: moved(n[1], o[1], 5) || (Number(o[2]) > 0 && Number(n[2]) > 0 && Math.abs(Number(n[2]) - Number(o[2])) / Number(o[2]) >= 0.1),
-		"artist",
-		foundAlbums,
+		"artist values aligned with the artist's other files",
 	);
 	return rows;
 };
@@ -228,7 +224,7 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 		"tidal isrc",
 		"album popularity",
 		"album type",
-		"tidal album",
+		"tidal album (matched)",
 		"error or note",
 		"closest on tidal (not found)",
 	];
@@ -249,8 +245,9 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 			r.chosen?.title ?? "",
 			r.chosen?.version ?? "",
 			r.chosen?.isrc ?? "",
-			r.album?.pop ?? "",
-			albumType(r.album?.type),
+			// The album values the file gets or keeps (the same for its whole local album)
+			d.values?.TIDAL_ALBUM_POPULARITY ?? r.album?.pop ?? "",
+			d.values?.TIDAL_ALBUM_TYPE ?? albumType(r.album?.type),
 			r.album ? `${r.album.title} (${r.album.id}, by ${r.album.via})` : "",
 			[r.error ?? r.note, r.chosen ? "" : r.isrcElsewhere].filter((x) => x).join(" · "),
 			r.chosen ? "" : (r.suggestions ?? []).join(" / "),

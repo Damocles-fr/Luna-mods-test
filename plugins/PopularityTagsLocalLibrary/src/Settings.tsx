@@ -186,7 +186,12 @@ export const Settings = () => {
 				>
 					Quick
 				</LunaButtonSetting>
-				<LunaButtonSetting title="Stop" desc="Stops after the requests in progress and writes what was found so far" disabled={!busy} onClick={stop}>
+				<LunaButtonSetting
+					title="Stop"
+					desc="Stops after the requests in progress and writes what was found so far (nothing while your files are still being read)"
+					disabled={!busy}
+					onClick={stop}
+				>
 					Stop
 				</LunaButtonSetting>
 				<div style={{ ...small, opacity: 0.8, margin: "0 16px" }}>Keep the TIDAL window visible while a run goes on: hidden, it slows down.</div>
@@ -196,7 +201,7 @@ export const Settings = () => {
 			<LunaSettings title="When to rewrite a file">
 				<LunaSelectSetting
 					title="Write rule"
-					desc="Files without a value (or with 0) are always written. Normal: only real changes, to avoid rewriting thousands of files every month"
+					desc="Files without a value (or with 0) are always written. Normal: only real changes, to avoid rewriting thousands of files every month. All the files of an album always get the same album values, and those of an artist the same artist values"
 					value={exact ? "exact" : "normal"}
 					disabled={busy}
 					onChange={(e: SelectEvent) => {
@@ -226,7 +231,7 @@ export const Settings = () => {
 					desc={
 						exact
 							? "Not used with the Exact rule"
-							: "Rewrite when the popularity moved at least this much. Album or artist values alone: 5 points (or 10 % of followers)"
+							: "Rewrite when the popularity moved at least this much. Album and artist values: 5 points (or 10 % of followers), for all their files at once"
 					}
 					min={1}
 					max={30}
@@ -259,7 +264,8 @@ export const Settings = () => {
 			<LunaSettings title="Mp3tag">
 				<div style={{ ...small, margin: "0 16px 16px" }}>
 					In Mp3tag: select the files, then Convert &gt; Text file - Tag, choose the mp3tag-import file and use this format string (also saved as
-					mp3tag-format-string.txt). Lines are matched to files by their path.
+					mp3tag-format-string.txt). Lines are matched to files by their path. Close MusicBee before the import: it reads the new tags when it starts
+					again.
 					<pre style={{ whiteSpace: "pre-wrap", userSelect: "text", wordBreak: "break-all", margin: "6px 0 0" }}>{MP3TAG_FORMAT}</pre>
 				</div>
 			</LunaSettings>

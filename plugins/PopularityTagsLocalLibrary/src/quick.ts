@@ -1,7 +1,7 @@
 import type { LocalTrack } from "./library";
 import type { TrackResult } from "./match";
 import { setDetail, setProgress } from "./status";
-import { albumsById, api, artistsById, StopError, tracksById, type TidalTrack } from "./tidal";
+import { albumsById, api, artistsById, StopError, tracksById, type TidalAlbum, type TidalArtist, type TidalTrack } from "./tidal";
 
 const isId = (v: string | undefined): v is string => !!v && /^\d+$/.test(v);
 
@@ -24,24 +24,34 @@ export const refreshKnown = async (tracks: LocalTrack[]) => {
 	const ids = [...new Set(quick.map((t) => t.old.TIDAL_TRACKID))];
 	const found = new Map<string, TidalTrack>();
 	const step = 400;
-	for (let i = 0; i < ids.length; i += step) {
-		if (api.stopped) throw new StopError();
-		setDetail(`Known TIDAL ids: ${i} / ${ids.length} · ${api.requests} requests (${api.perSecond().toFixed(1)}/s)`);
-		setProgress(ids.length ? (0.8 * i) / ids.length : 0);
-		for (const t of (await tracksById(ids.slice(i, i + step), "")).tracks) found.set(t.id, t);
+	let artists = new Map<string, TidalArtist>();
+	let albums = new Map<string, TidalAlbum>();
+	// Stop: what was refreshed so far is kept (files whose album or artist wasn't read keep their values)
+	try {
+		for (let i = 0; i < ids.length; i += step) {
+			if (api.stopped) throw new StopError();
+			setDetail(`Known TIDAL ids: ${i} / ${ids.length} · ${api.requests} requests (${api.perSecond().toFixed(1)}/s)`);
+			setProgress(ids.length ? (0.8 * i) / ids.length : 0);
+			for (const t of (await tracksById(ids.slice(i, i + step), "")).tracks) found.set(t.id, t);
+		}
+		setDetail("Known albums and artists…");
+		setProgress(0.85);
+		artists = await artistsById([...new Set(quick.map((t) => t.old.TIDAL_ARTISTID).filter(isId))]);
+		setProgress(0.92);
+		albums = await albumsById([...new Set(quick.map((t) => t.old.TIDAL_ALBUMID).filter(isId))]);
+		setProgress(1);
+	} catch (err) {
+		if (!(err instanceof StopError)) throw err;
 	}
-	setDetail("Known albums and artists…");
-	setProgress(0.85);
-	const artists = await artistsById([...new Set(quick.map((t) => t.old.TIDAL_ARTISTID).filter(isId))]);
-	setProgress(0.92);
-	const albums = await albumsById([...new Set(quick.map((t) => t.old.TIDAL_ALBUMID).filter(isId))]);
-	setProgress(1);
 
 	const results: TrackResult[] = [];
+	let gone = 0;
 	for (const t of quick) {
 		const chosen = found.get(t.old.TIDAL_TRACKID);
+		if (api.stopped && !chosen) continue;
 		if (!chosen || chosen.pop === null) {
 			full.push(t);
+			gone++;
 			continue;
 		}
 		const a = albums.get(t.old.TIDAL_ALBUMID);
@@ -54,5 +64,5 @@ export const refreshKnown = async (tracks: LocalTrack[]) => {
 			album: a ? { id: a.id, title: a.title, pop: a.pop, type: a.type, via: "refresh" } : undefined,
 		});
 	}
-	return { results, full, gone: quick.length - results.length };
+	return { results, full, gone };
 };

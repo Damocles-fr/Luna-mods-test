@@ -1,5 +1,5 @@
 import type { GroupStats, TrackResult } from "./match";
-import { kindsOf, norm, normFull, normName, sameKinds, VARIOUS } from "./normalize";
+import { kindsOf, norm, normFull, normLoose, sameKinds, VARIOUS } from "./normalize";
 import { logLine } from "./status";
 import { albumsByBarcode, albumsById, artistAlbums, searchAlbums, StopError, type TidalAlbum, type TidalArtist } from "./tidal";
 
@@ -87,9 +87,10 @@ export const matchAlbums = async (results: TrackResult[], artist: TidalArtist | 
 		}
 		const top = [...votes.values()].sort((a, b) => b.n - a.n)[0];
 		const fromCode = top && (withCode === 1 || top.n * 2 > withCode) ? top.album : undefined;
+		// The other editions of the album found (its title on TIDAL can differ from the ALBUM tag)
+		const editionsOf = (a: TidalAlbum) => (compilation ? [] : discography.filter((d) => sameTitle(d, a.title)));
 		if (fromCode) {
-			const same = editions.filter((a) => norm(a.title) === norm(fromCode!.title));
-			const album = pick(files, [fromCode, ...same], "barcode", fromCode);
+			const album = pick(files, [fromCode, ...editionsOf(fromCode)], "barcode", fromCode);
 			if (album) for (const r of files) r.album = album;
 			continue;
 		}
@@ -101,14 +102,10 @@ export const matchAlbums = async (results: TrackResult[], artist: TidalArtist | 
 		const linkedSame = [...linked.values()].filter((a) => sameTitle(a, title));
 		const fromLink = linkedSame.length ? linkedSame : linked.size === 1 ? [...linked.values()] : [];
 		if (fromLink.length) {
-			const album = pick(files, [...fromLink, ...editions.filter((a) => norm(a.title) === norm(fromLink[0].title))], "link", fromLink[0]);
+			const album = pick(files, [...fromLink, ...editionsOf(fromLink[0])], "link", fromLink[0]);
 			if (album) for (const r of files) r.album = album;
 			continue;
 		}
-
-		// The next ways rest on the title only: not for a local album where no song was found on TIDAL
-		// (a misfiled file, "Breaking Benjamin - The Diary of Jane" in "The Kinks\\Phobia", must not get The Kinks' album)
-		if (!files.some((r) => r.chosen)) continue;
 
 		// 3. Same title in the discography
 		const byTitle = pick(files, editions, "title");
@@ -127,8 +124,6 @@ export const matchAlbums = async (results: TrackResult[], artist: TidalArtist | 
 		if (album) for (const r of files) r.album = album;
 	}
 };
-
-const isVarious = (name: string) => VARIOUS.test(name.trim()) || normName(name) === "various artists";
 
 /**
  * End of the run, across groups:
@@ -160,14 +155,14 @@ export const completeAlbums = async (results: TrackResult[]) => {
 		const title = files[0].track.album;
 		const compilation = files.every((r) => r.track.compilation);
 		const artistIds = new Set(files.map((r) => r.artist?.id).filter((id): id is string => !!id));
-		const names = new Set(files.map((r) => normName(r.track.albumArtist || r.track.groupName)).filter((n) => n));
+		const names = new Set(files.map((r) => normLoose(r.track.albumArtist || r.track.groupName)).filter((n) => n));
 		try {
 			const res = await searchAlbums(compilation ? title : `${files[0].track.albumArtist || files[0].track.groupName} ${title}`);
 			const ok = res.albums.filter((a) => {
 				if (!sameTitle(a, title)) return false;
 				const by = a.artistIds.map((id) => res.artists.get(id)?.name ?? "");
-				if (compilation) return by.some(isVarious);
-				return a.artistIds.some((id) => artistIds.has(id)) || by.some((n) => names.has(normName(n)));
+				if (compilation) return by.some((n) => VARIOUS.test(n.trim()));
+				return a.artistIds.some((id) => artistIds.has(id)) || by.some((n) => names.has(normLoose(n)));
 			});
 			const strict = ok.filter((a) => normFull(a.title, a.version) === normFull(title));
 			const one = strict.length === 1 ? strict[0] : ok.length === 1 ? ok[0] : undefined;
