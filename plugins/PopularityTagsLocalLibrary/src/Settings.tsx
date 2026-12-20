@@ -264,16 +264,16 @@ export const Settings = () => {
 			<LunaSettings title="Mp3tag">
 				<div style={{ ...small, margin: "0 16px 16px" }}>
 					In Mp3tag: select the files, then Convert &gt; Text file - Tag, choose the mp3tag-import file and use this format string (also saved as
-					mp3tag-format-string.txt). Lines are matched to files by their path. Close MusicBee before the import: it reads the new tags when it starts
-					again.
+					mp3tag-format-string.txt). Lines are matched to files by their path.
 					<pre style={{ whiteSpace: "pre-wrap", userSelect: "text", wordBreak: "break-all", margin: "6px 0 0" }}>{MP3TAG_FORMAT}</pre>
 				</div>
 			</LunaSettings>
 
 			<LunaSettings title="MusicBee">
 				<div style={{ ...small, margin: "0 16px 16px" }}>
-					To see the values, define MusicBee custom tags for the fields you want, e.g. TIDAL Popularity = TIDAL_POPULARITY_WW. The guide MUSICBEE.md
-					(GitHub page of this plugin) lists them, with ready-made virtual tags that show the popularity as bars.
+					Close MusicBee before each Mp3tag import: it reads the new tags when it starts again. To see the values, define MusicBee custom tags for the
+					fields you want, e.g. TIDAL Popularity = TIDAL_POPULARITY_WW. The guide MUSICBEE.md (GitHub page of this plugin) lists them, with ready-made
+					virtual tags that show the popularity as bars.
 				</div>
 			</LunaSettings>
 		</>

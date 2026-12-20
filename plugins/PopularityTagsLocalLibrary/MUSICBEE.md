@@ -11,7 +11,7 @@ Braille            58 ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈�
 Slow Dance         57 ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
 ```
 
-Nothing here changes your files: these are MusicBee settings only. MusicBee allows 16 custom tags and 16 virtual tags; the bars use 4 of each.
+Nothing here changes your files: these are MusicBee settings only. Close MusicBee before each Mp3tag import: it reads the new tags when it starts again. MusicBee allows 16 custom tags and 16 virtual tags; the bars use 4 of each.
 
 ## 1. Custom tags: the values
 
