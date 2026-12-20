@@ -91,7 +91,11 @@ Only these fields are written (by Mp3tag), none of your other fields:
 4. Close MusicBee, then in Mp3tag:
    - select the files;
    - **Convert > Text file - Tag**;
-   - choose the `mp3tag-import` file and paste the format string shown in the settings (also saved as `mp3tag-format-string.txt`).
+   - choose the `mp3tag-import` file and paste this format string (also shown in the settings and saved as `mp3tag-format-string.txt`):
+
+     ```
+     %_path%|%TIDAL_POPULARITY_WW%|%TIDAL_TRACKID%|%TIDAL_POPULARITY_DATE%|%TIDAL_KEY%|%TIDAL_BPM%|%TIDAL_MOOD%|%TIDAL_EXPLICIT%|%TIDAL_AI%|%TIDAL_ALBUMID%|%TIDAL_ALBUM_POPULARITY%|%TIDAL_ALBUM_TYPE%|%TIDAL_ARTISTID%|%TIDAL_ARTIST_POPULARITY%|%TIDAL_ARTIST_FOLLOWERS%
+     ```
 
    Lines are matched to files by their path. "No matching entry" only means that nothing was to be written to that file: an `.m4a` (only `.flac` and `.mp3` are read), or a song not found.
 
@@ -101,4 +105,41 @@ Test on a copy of one album first.
 
 ## Show the values in MusicBee
 
-[MUSICBEE.md](MUSICBEE.md): the custom tags to define in MusicBee, and ready-made virtual tags that show the song, album and artist popularity and the artist's followers as bars (`━━━━━━━━━━━━━`), sortable.
+Full guide: [MUSICBEE.md](MUSICBEE.md) (steps, scales, sorting). In short:
+
+1. **Edit > Preferences > Tags (1) > Define New Tags…**, custom tags (name in MusicBee → tag name in the file):
+
+   | Name in MusicBee          | Tag name in the file      |
+   | ------------------------- | ------------------------- |
+   | `TIDAL Popularity`        | `TIDAL_POPULARITY_WW`     |
+   | `TIDAL Album Popularity`  | `TIDAL_ALBUM_POPULARITY`  |
+   | `TIDAL Artist Popularity` | `TIDAL_ARTIST_POPULARITY` |
+   | `TIDAL Artist Followers`  | `TIDAL_ARTIST_FOLLOWERS`  |
+
+2. In the same window, virtual tags that draw the values as bars of 0 to 20 segments (`━━━━━━━━━━━━━`, sortable). Paste each formula in one piece:
+
+   Song popularity:
+
+   ```
+   $If(<TIDAL Popularity>="","",$If(<TIDAL Popularity>="0","─",$Left("━━━━━━━━━━━━━━━━━━━━",$Left($CutLeft("0001010101010101010102020202020202020202030303030303030303030303040404050505050606060707070808080809090910101011111111121212131313141414141515151616161717171718181919191919191919192020202020202020202020",$Mul(<TIDAL Popularity>,2)),2))))
+   ```
+
+   Album popularity:
+
+   ```
+   $If(<TIDAL Album Popularity>="","",$If(<TIDAL Album Popularity>="0","─",$Left("━━━━━━━━━━━━━━━━━━━━",$Left($CutLeft("0001010101010101010102020202020202020202030303030303030303030303040404050505050606060707070808080809090910101011111111121212131313141414141515151616161717171718181919191919191919192020202020202020202020",$Mul(<TIDAL Album Popularity>,2)),2))))
+   ```
+
+   Artist popularity:
+
+   ```
+   $If(<TIDAL Artist Popularity>="","",$If(<TIDAL Artist Popularity>="0","─",$Left("━━━━━━━━━━━━━━━━━━━━",$Left($CutLeft("0001010101010101010102020202020202020202030303030303030303030404040404040404040404040505050506060606070707080808080909090910101011111111121212121313131414141415151515161616171717171818181819192020202020",$Mul(<TIDAL Artist Popularity>,2)),2))))
+   ```
+
+   Artist followers:
+
+   ```
+   $If(<TIDAL Artist Followers>="","",$If(<TIDAL Artist Followers>="0","─",$Left("━━━━━━━━━━━━━━━━━━━━",$Left($CutLeft("00000000000000000000000101010101010101010001010102020202030300030405050506060606000708080809090909100010111212121213131300141415151616161616001718181919192020200020202020202020202000202020202020202020",$Mul($Add($Mul($Len(<TIDAL Artist Followers>),10),$Left(<TIDAL Artist Followers>,1)),2)),2))))
+   ```
+
+3. Add the virtual tags as columns.
