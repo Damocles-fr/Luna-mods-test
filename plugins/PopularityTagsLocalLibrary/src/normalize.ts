@@ -97,3 +97,24 @@ export const round3 = (n: number) => {
 	const p = Math.pow(10, Math.floor(Math.log10(n)) - 2);
 	return Math.round(n / p) * p;
 };
+
+/** Similarity of two normalized titles, 0 to 1 (Dice coefficient on letter pairs) */
+export const similarity = (a: string, b: string) => {
+	if (a === b) return 1;
+	if (a.length < 2 || b.length < 2) return 0;
+	const pairs = new Map<string, number>();
+	for (let i = 0; i < a.length - 1; i++) {
+		const p = a.slice(i, i + 2);
+		pairs.set(p, (pairs.get(p) ?? 0) + 1);
+	}
+	let common = 0;
+	for (let i = 0; i < b.length - 1; i++) {
+		const p = b.slice(i, i + 2);
+		const n = pairs.get(p) ?? 0;
+		if (n > 0) {
+			common++;
+			pairs.set(p, n - 1);
+		}
+	}
+	return (2 * common) / (a.length - 1 + b.length - 1);
+};

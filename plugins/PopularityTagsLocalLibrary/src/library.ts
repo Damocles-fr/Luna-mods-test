@@ -19,10 +19,11 @@ export type LocalTrack = {
 	year?: number;
 	/** Current values of our TIDAL_* fields */
 	old: Record<string, string>;
-	/** Group (catalogue) the file belongs to */
+	/** Group (catalogue) the file belongs to: the album artist, or the track's main artist for compilations and an empty ALBUMARTIST */
 	groupName: string;
-	/** false for compilations ("Various Artists"): no artist fields */
-	realAlbumArtist: boolean;
+	/** Compilation ("Various Artists"...): artist fields come from the track's own main artist, and the album is not looked for
+	 * in that artist's discography (barcode, the file's TIDAL link or ISRC, or an album search instead) */
+	compilation: boolean;
 };
 
 const first = (fields: Record<string, string[]>, ...names: string[]) => {
@@ -54,8 +55,8 @@ const toLocal = (r: TagResult): LocalTrack | undefined => {
 	const title = first(f, "TITLE");
 	const artist = first(f, "ARTIST");
 	const albumArtistTag = first(f, "ALBUMARTIST", "ALBUM ARTIST");
-	const various = albumArtistTag === "" || VARIOUS.test(albumArtistTag.trim());
-	const groupName = various ? mainArtist(artist) : albumArtistTag.trim();
+	const compilation = VARIOUS.test(albumArtistTag.trim());
+	const groupName = compilation || albumArtistTag.trim() === "" ? mainArtist(artist) : albumArtistTag.trim();
 	const old: Record<string, string> = {};
 	for (const [k, v] of Object.entries(f)) if (k.startsWith("TIDAL_") && v.length) old[k] = v[0];
 	return {
@@ -70,7 +71,7 @@ const toLocal = (r: TagResult): LocalTrack | undefined => {
 		year: yearOf(f),
 		old,
 		groupName,
-		realAlbumArtist: !various,
+		compilation,
 	};
 };
 

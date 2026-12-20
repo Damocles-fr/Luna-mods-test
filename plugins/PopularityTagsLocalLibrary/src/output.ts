@@ -9,6 +9,7 @@ export const FIELDS = [
 	"TIDAL_POPULARITY_DATE",
 	"TIDAL_KEY",
 	"TIDAL_BPM",
+	"TIDAL_MOOD",
 	"TIDAL_EXPLICIT",
 	"TIDAL_AI",
 	"TIDAL_ALBUMID",
@@ -31,15 +32,29 @@ const albumType = (t?: string | null) => (!t ? "" : t === "EP" ? "EP" : t.charAt
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** A saved number setting, kept within its limits (a damaged value gives the default) */
+export const setting = (v: unknown, def: number, min: number, max: number) => {
+	const n = Math.round(Number(v));
+	return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+};
+export const thresholds = () => ({
+	recent: setting(storage.recentThreshold, 1, 1, 20),
+	old: setting(storage.oldThreshold, 4, 1, 30),
+});
+
+const ALBUM_FIELDS = ["TIDAL_ALBUMID", "TIDAL_ALBUM_POPULARITY", "TIDAL_ALBUM_TYPE"] as const;
+const ARTIST_FIELDS = ["TIDAL_ARTISTID", "TIDAL_ARTIST_POPULARITY", "TIDAL_ARTIST_FOLLOWERS"] as const;
+
 const valuesOf = (r: TrackResult): Record<Field, string> => {
 	const t = r.chosen!;
 	const [key, scale] = (t.key ?? "").split("|");
-	return {
+	const values: Record<Field, string> = {
 		TIDAL_POPULARITY_WW: String(t.pop ?? ""),
 		TIDAL_TRACKID: t.id,
 		TIDAL_POPULARITY_DATE: today(),
 		TIDAL_KEY: keyOf(key, scale) ?? "",
 		TIDAL_BPM: t.bpm ? String(t.bpm) : "",
+		TIDAL_MOOD: (t.mood ?? []).join("; "),
 		TIDAL_EXPLICIT: t.explicit ? "Explicit" : "",
 		TIDAL_AI: t.ai ? "AI" : "",
 		TIDAL_ALBUMID: r.album?.id ?? "",
@@ -49,6 +64,11 @@ const valuesOf = (r: TrackResult): Record<Field, string> => {
 		TIDAL_ARTIST_POPULARITY: r.artist?.pop != null ? String(r.artist.pop) : "",
 		TIDAL_ARTIST_FOLLOWERS: r.artist?.followers != null ? String(round3(r.artist.followers)) : "",
 	};
+	// Album or artist not found this time (search miss, album gone...): the file keeps the values it has, they are never erased
+	const old = r.track.old;
+	if (!r.album && old.TIDAL_ALBUMID) for (const f of ALBUM_FIELDS) values[f] = old[f] ?? "";
+	if (!r.artist && old.TIDAL_ARTISTID) for (const f of ARTIST_FIELDS) values[f] = old[f] ?? "";
+	return values;
 };
 
 /** Should this file be rewritten? Empty or 0 always; recent tracks from 1 point; older tracks from 4 points (settings) */
@@ -63,7 +83,7 @@ export const decide = (r: TrackResult): Decision => {
 	if (storage.writeMode === "exact") return { write: true, reason: `changed: ${changed.join(", ")}`, values };
 	const diff = Math.abs(Number(values.TIDAL_POPULARITY_WW) - oldPop);
 	const recent = r.track.year !== undefined && r.track.year >= new Date().getFullYear() - 1;
-	const threshold = recent ? storage.recentThreshold : storage.oldThreshold;
+	const threshold = recent ? thresholds().recent : thresholds().old;
 	if (diff >= threshold) return { write: true, reason: `${recent ? "recent" : "older"} track, ${diff} point(s)`, values };
 	// Album and artist values: rewrite on their own only for a real move (5 points, or 10 % more or fewer followers)
 	const moved = (f: Field, points: number) => old[f] && values[f] && Math.abs(Number(values[f]) - Number(old[f])) >= points;
@@ -121,6 +141,7 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 		"album type",
 		"tidal album",
 		"error or note",
+		"closest on tidal (not found)",
 	];
 	const lines = rows.map(({ r, d }) =>
 		[
@@ -143,6 +164,7 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 			albumType(r.album?.type),
 			r.album ? `${r.album.title} (${r.album.id}, by ${r.album.via})` : "",
 			r.error ?? r.note ?? "",
+			r.chosen ? "" : (r.suggestions ?? []).join(" / "),
 		]
 			.map(csvCell)
 			.join(";"),

@@ -1,7 +1,9 @@
+import { completeAlbums } from "./albums";
 import { checkFolders, writeOutputFile } from "./files.native";
 import { groupTracks, scanLibrary, type LocalTrack } from "./library";
 import { matchGroup, type GroupStats, type TrackResult } from "./match";
-import { decide, importFile, MP3TAG_FORMAT, reportFile } from "./output";
+import { decide, importFile, MP3TAG_FORMAT, reportFile, setting, thresholds } from "./output";
+import { quickEligible, refreshKnown } from "./quick";
 import { logLine, setDetail, setErrors, setPhase, setProgress, setRunning, status } from "./status";
 import { folderList, storage } from "./storage";
 import { api, StopError } from "./tidal";
@@ -21,8 +23,11 @@ export const stop = () => {
 	logLine("Stopping after the requests in progress…");
 };
 
-/** scan: read the tags only (nothing is sent to TIDAL). full: scan + TIDAL + result files */
-export const run = async (mode: "scan" | "full") => {
+export type RunMode = "scan" | "full" | "quick";
+
+/** scan: read the tags only (nothing is sent to TIDAL). full: complete matching of every file.
+ * quick: files with a TIDAL_TRACKID are refreshed by id, the others (new, no value, recent) get the complete matching */
+export const run = async (mode: RunMode) => {
 	if (status.running) return;
 	setRunning(true);
 	const folders = folderList();
@@ -31,7 +36,7 @@ export const run = async (mode: "scan" | "full") => {
 	status.log.length = 0;
 	setErrors([]);
 	setProgress(null);
-	api.reset(storage.parallel);
+	api.reset(setting(storage.parallel, 3, 1, 6));
 	const started = performance.now();
 	const write = (file: string, content: string, bom: boolean) => writeOutputFile(folders, out, file, content, bom);
 	try {
@@ -48,7 +53,7 @@ export const run = async (mode: "scan" | "full") => {
 		const scan = await scanLibrary(folders);
 		const groups = groupTracks(scan.tracks);
 		const withIsrc = scan.tracks.filter((t) => t.isrcs.length).length;
-		const compil = scan.tracks.filter((t) => !t.realAlbumArtist).length;
+		const compil = scan.tracks.filter((t) => t.compilation).length;
 		const done = scan.tracks.filter((t) => t.old.TIDAL_POPULARITY_WW).length;
 		logLine(
 			`${scan.tracks.length} files read in ${duration((performance.now() - started) / 1000)}: ${groups.length} album artists, ${withIsrc} with ISRC, ${compil} in compilations, ${done} already have TIDAL_POPULARITY_WW`,
@@ -58,7 +63,8 @@ export const run = async (mode: "scan" | "full") => {
 
 		const summary: Record<string, unknown> = {
 			plugin: "PopularityTagsLocalLibrary",
-			mode,
+			mode: mode === "full" ? "complete" : mode,
+			writeRule: storage.writeMode === "exact" ? "exact" : { mode: "normal", ...thresholds() },
 			date: new Date().toISOString(),
 			folders,
 			files: scan.tracks.length,
@@ -72,6 +78,7 @@ export const run = async (mode: "scan" | "full") => {
 		};
 
 		if (mode === "scan") {
+			summary.quickRunCandidates = scan.tracks.filter((t) => quickEligible(t)).length;
 			summary.biggestAlbumArtists = groups
 				.map((g) => ({ name: g.name, files: g.tracks.length }))
 				.sort((a, b) => b.files - a.files)
@@ -82,10 +89,25 @@ export const run = async (mode: "scan" | "full") => {
 			return;
 		}
 
-		// 2. TIDAL, a few album artists at a time
-		setPhase("Asking TIDAL");
-		setProgress(0);
+		// 2a. Quick run: files with a TIDAL_TRACKID, refreshed by id
 		const results: TrackResult[] = [];
+		let toMatch = scan.tracks;
+		if (mode === "quick") {
+			setPhase("Refreshing known TIDAL ids");
+			const q = await refreshKnown(scan.tracks);
+			results.push(...q.results);
+			toMatch = q.full;
+			summary.refreshedById = q.results.length;
+			summary.idsGoneFromTidal = q.gone;
+			logLine(
+				`${q.results.length} files refreshed by their TIDAL_TRACKID${q.gone ? ` (${q.gone} ids no longer on TIDAL)` : ""}, ${toMatch.length} files need the complete matching (new, no value yet, recent or id gone)`,
+			);
+		}
+
+		// 2b. Complete matching, a few album artists at a time
+		const matchGroups = mode === "quick" ? groupTracks(toMatch) : groups;
+		setPhase(mode === "quick" ? "Matching new and recent files" : "Asking TIDAL");
+		setProgress(0);
 		const groupStats: (GroupStats & { name: string; files: number; error?: string })[] = [];
 		let next = 0;
 		let finished = 0;
@@ -94,17 +116,17 @@ export const run = async (mode: "scan" | "full") => {
 		let found = 0;
 		let noArtist = 0;
 		const progress = () => {
-			setProgress(scan.tracks.length ? filesDone / scan.tracks.length : 1);
+			setProgress(toMatch.length ? filesDone / toMatch.length : 1);
 			const elapsed = (performance.now() - tidalStart) / 1000;
-			const eta = filesDone ? (elapsed / filesDone) * (scan.tracks.length - filesDone) : 0;
+			const eta = filesDone ? (elapsed / filesDone) * (toMatch.length - filesDone) : 0;
 			setDetail(
-				`Album artists ${finished} / ${groups.length} · files ${filesDone} / ${scan.tracks.length} · found ${found} · ${api.requests} requests (${api.perSecond().toFixed(1)}/s)` +
+				`Album artists ${finished} / ${matchGroups.length} · files ${filesDone} / ${toMatch.length} · found ${found} · ${api.requests} requests (${api.perSecond().toFixed(1)}/s)` +
 					(filesDone ? ` · about ${duration(eta)} left` : ""),
 			);
 		};
 		const worker = async () => {
-			while (next < groups.length && !api.stopped) {
-				const g = groups[next++];
+			while (next < matchGroups.length && !api.stopped) {
+				const g = matchGroups[next++];
 				try {
 					const { results: rs, stats } = await matchGroup(g.name, g.tracks);
 					results.push(...rs);
@@ -125,12 +147,27 @@ export const run = async (mode: "scan" | "full") => {
 			}
 		};
 		await Promise.all(Array.from({ length: api.parallel }, worker));
-		const stopped = api.stopped;
 		if (noArtist) logLine(`${noArtist} album artists not found on TIDAL by name or ISRC: their files went through text search (see the summary)`);
+
+		// 2c. Albums across groups (compilations), then an album search for the ones still unknown
+		if (!api.stopped) {
+			setPhase("Albums");
+			setDetail("Compilations and albums not found yet…");
+			try {
+				const n = await completeAlbums(results);
+				if (n) logLine(`${n} more local albums found by an album search`);
+			} catch (err) {
+				if (!(err instanceof StopError)) logLine(`Album search stopped: ${(err as Error).message}`);
+			}
+		}
+		const stopped = api.stopped;
+		found = results.filter((r) => r.chosen).length;
 
 		// 3. Result files
 		setPhase("Writing the result files");
 		const rows = results.map((r) => ({ r, d: decide(r) }));
+		const albumsBy: Record<string, number> = {};
+		for (const r of results) if (r.album) albumsBy[r.album.via] = (albumsBy[r.album.via] ?? 0) + 1;
 		const toWrite = rows.filter(({ d }) => d.write).length;
 		const bySource: Record<string, number> = {};
 		for (const r of results) if (r.source) bySource[r.source] = (bySource[r.source] ?? 0) + 1;
@@ -142,6 +179,8 @@ export const run = async (mode: "scan" | "full") => {
 			errors: results.filter((r) => r.error && !r.chosen).length,
 			toWrite,
 			bySource,
+			filesWithAlbumBy: albumsBy,
+			filesWithoutAlbum: results.filter((r) => r.chosen && !r.album && r.track.album.trim()).length,
 			requests: api.requests,
 			failedRequests: api.failures,
 			rateLimited: api.rateLimited,

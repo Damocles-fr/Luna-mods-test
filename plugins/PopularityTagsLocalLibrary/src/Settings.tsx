@@ -3,7 +3,7 @@ import { LunaButtonSetting, LunaNumberSetting, LunaSelectItem, LunaSelectSetting
 import React from "react";
 
 import { checkFolders } from "./files.native";
-import { MP3TAG_FORMAT } from "./output";
+import { MP3TAG_FORMAT, setting, thresholds } from "./output";
 import { run, stop } from "./run";
 import { onStatus, setErrors, status } from "./status";
 import { folderList, storage, type WriteMode } from "./storage";
@@ -42,6 +42,7 @@ const FolderList = ({ busy, refresh }: { busy: boolean; refresh: () => void }) =
 						size="small"
 						disabled={busy}
 						onClick={() => {
+							if (status.running) return;
 							storage.folders = folderList().filter((x) => x !== f);
 							refresh();
 							validate();
@@ -103,6 +104,8 @@ export const Settings = () => {
 		validate();
 	}, []);
 	const busy = status.running;
+	const exact = storage.writeMode === "exact";
+	const limits = thresholds();
 	const ready = folderList().length > 0 && String(storage.outputFolder ?? "").trim() !== "" && status.errors.length === 0;
 	return (
 		<>
@@ -118,7 +121,7 @@ export const Settings = () => {
 					disabled={busy}
 					onClick={async () => {
 						const res = await showOpenDialog({ title: "Music folders (read only)", properties: ["openDirectory", "multiSelections"] });
-						if (res.canceled || !res.filePaths?.length) return;
+						if (res.canceled || !res.filePaths?.length || status.running) return;
 						const list = folderList();
 						for (const p of res.filePaths) if (!list.some((x) => x.toLowerCase() === p.toLowerCase())) list.push(p);
 						storage.folders = list;
@@ -141,7 +144,7 @@ export const Settings = () => {
 					disabled={busy}
 					onClick={async () => {
 						const res = await showOpenDialog({ title: "Output folder", properties: ["openDirectory", "createDirectory"] });
-						if (res.canceled || !res.filePaths?.[0]) return;
+						if (res.canceled || !res.filePaths?.[0] || status.running) return;
 						storage.outputFolder = res.filePaths[0];
 						refresh();
 						validate();
@@ -161,23 +164,32 @@ export const Settings = () => {
 			<LunaSettings title="Run">
 				<LunaButtonSetting
 					title="1. Scan only"
-					desc="Reads your tags and writes a short summary (files, album artists, ISRCs). Nothing is sent to TIDAL"
+					desc="Reads your tags and writes a short summary (files, album artists, ISRCs, files ready for a quick run). Nothing is sent to TIDAL"
 					disabled={busy || !ready}
 					onClick={() => run("scan")}
 				>
 					Scan
 				</LunaButtonSetting>
 				<LunaButtonSetting
-					title="2. Get TIDAL popularity"
-					desc="Scan, then TIDAL (read only), then the result files. Keep the TIDAL window visible while it runs"
+					title="2. Complete run"
+					desc="Every file is matched again on TIDAL (finds new and more popular versions, fills missing fields). For the first run, then every few months"
 					disabled={busy || !ready}
 					onClick={() => run("full")}
 				>
-					Run
+					Complete
+				</LunaButtonSetting>
+				<LunaButtonSetting
+					title="3. Quick run"
+					desc="Files that already have TIDAL_TRACKID: new values of that track, its album and its artist, 20 files per request. New files, files without a value and recent tracks get the complete matching. For the monthly update"
+					disabled={busy || !ready}
+					onClick={() => run("quick")}
+				>
+					Quick
 				</LunaButtonSetting>
 				<LunaButtonSetting title="Stop" desc="Stops after the requests in progress and writes what was found so far" disabled={!busy} onClick={stop}>
 					Stop
 				</LunaButtonSetting>
+				<div style={{ ...small, opacity: 0.8, margin: "0 16px" }}>Keep the TIDAL window visible while a run goes on: hidden, it slows down.</div>
 				<ProgressPanel />
 			</LunaSettings>
 
@@ -185,10 +197,11 @@ export const Settings = () => {
 				<LunaSelectSetting
 					title="Write rule"
 					desc="Files without a value (or with 0) are always written. Normal: only real changes, to avoid rewriting thousands of files every month"
-					value={storage.writeMode}
+					value={exact ? "exact" : "normal"}
 					disabled={busy}
 					onChange={(e: SelectEvent) => {
-						storage.writeMode = e.target.value === "exact" ? "exact" : ("normal" as WriteMode);
+						if (status.running) return;
+						storage.writeMode = (e.target.value === "exact" ? "exact" : "normal") as WriteMode;
 						refresh();
 					}}
 				>
@@ -197,30 +210,49 @@ export const Settings = () => {
 				</LunaSelectSetting>
 				<LunaNumberSetting
 					title="Recent tracks: points"
-					desc="This year or last year: rewrite when the popularity moved at least this much"
+					desc={exact ? "Not used with the Exact rule" : "This year or last year: rewrite when the popularity moved at least this much"}
 					min={1}
 					max={20}
-					value={storage.recentThreshold}
-					disabled={busy}
-					onNumber={(n: number) => (storage.recentThreshold = n)}
+					value={limits.recent}
+					disabled={busy || exact}
+					onNumber={(n: number) => {
+						if (status.running || exact) return;
+						storage.recentThreshold = n;
+						refresh();
+					}}
 				/>
 				<LunaNumberSetting
 					title="Older tracks: points"
-					desc="Rewrite when the popularity moved at least this much"
+					desc={
+						exact
+							? "Not used with the Exact rule"
+							: "Rewrite when the popularity moved at least this much. Album or artist values alone: 5 points (or 10 % of followers)"
+					}
 					min={1}
 					max={30}
-					value={storage.oldThreshold}
-					disabled={busy}
-					onNumber={(n: number) => (storage.oldThreshold = n)}
+					value={limits.old}
+					disabled={busy || exact}
+					onNumber={(n: number) => {
+						if (status.running || exact) return;
+						storage.oldThreshold = n;
+						refresh();
+					}}
 				/>
+			</LunaSettings>
+
+			<LunaSettings title="Speed">
 				<LunaNumberSetting
 					title="Requests at the same time"
-					desc="3 gives about 6-7 requests per second"
+					desc="3 gives about 6 to 14 requests per second. Lower it if the log shows TIDAL asking to slow down (429)"
 					min={1}
 					max={6}
-					value={storage.parallel}
+					value={setting(storage.parallel, 3, 1, 6)}
 					disabled={busy}
-					onNumber={(n: number) => (storage.parallel = n)}
+					onNumber={(n: number) => {
+						if (status.running) return;
+						storage.parallel = n;
+						refresh();
+					}}
 				/>
 			</LunaSettings>
 

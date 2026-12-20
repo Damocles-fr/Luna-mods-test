@@ -17,6 +17,12 @@ export class StopError extends Error {
 	}
 }
 
+/** Answers kept for the length of one run (an album artist's compilation tracks can come back in several groups) */
+const cache = {
+	barcodes: new Map<string, TidalAlbum | null>(),
+	discographies: new Map<string, Promise<{ albums: TidalAlbum[]; pages: number; complete: boolean }>>(),
+};
+
 export const api = {
 	stopped: false,
 	parallel: 3,
@@ -26,6 +32,8 @@ export const api = {
 	startedAt: 0,
 	reset(parallel: number) {
 		this.stopped = false;
+		cache.barcodes.clear();
+		cache.discographies.clear();
 		this.parallel = Math.max(1, Math.min(6, Math.round(parallel) || 3));
 		this.requests = 0;
 		this.failures = 0;
@@ -131,7 +139,27 @@ export type TidalTrack = {
 	bpm?: number;
 	explicit: boolean;
 	ai: boolean;
+	/** TIDAL tone tags (moods), often empty */
+	mood: string[];
 	artistIds: string[];
+	/** Albums of this recording (only when the request included albums) */
+	albumIds: string[];
+};
+
+const idsOf = (rel: any): string[] =>
+	(Array.isArray(rel?.data) ? rel.data : rel?.data ? [rel.data] : []).map((x: { id: string }) => String(x.id));
+
+/** "ENERGETIC" or "energetic" → "Energetic"; other spellings are kept */
+const moodWord = (s: string) => {
+	const t = s.trim().replace(/[;|\r\n]+/g, " ");
+	return /^[A-Z0-9_]+$/.test(t) || /^[a-z0-9_]+$/.test(t)
+		? t
+				.toLowerCase()
+				.split("_")
+				.filter((w) => w)
+				.map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+				.join(" ")
+		: t;
 };
 
 export const toTrack = (r: JsonApiResource): TidalTrack => {
@@ -146,7 +174,11 @@ export const toTrack = (r: JsonApiResource): TidalTrack => {
 		bpm: typeof a.bpm === "number" && a.bpm > 0 ? Math.round(a.bpm) : undefined,
 		explicit: a.explicit === true,
 		ai: a.ai === true,
-		artistIds: (r.relationships?.artists?.data ?? []).map((x: { id: string }) => String(x.id)),
+		mood: Array.isArray(a.toneTags)
+			? [...new Set(a.toneTags.filter((x: unknown): x is string => typeof x === "string" && x.trim() !== "").map(moodWord))].slice(0, 10)
+			: [],
+		artistIds: idsOf(r.relationships?.artists),
+		albumIds: idsOf(r.relationships?.albums),
 	};
 };
 
@@ -161,33 +193,34 @@ export const toArtist = (r: JsonApiResource): TidalArtist => ({
 const chunks = <T>(list: T[], size: number) =>
 	Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 
-/** Tracks by ISRC (WW), 20 per request, with their artists. Several ISRCs in one request: TIDAL returns the most popular version of each */
-export const tracksByIsrc = async (isrcs: string[]) => {
-	const tracks: TidalTrack[] = [];
-	const artists = new Map<string, TidalArtist>();
+export type TrackBatch = { tracks: TidalTrack[]; artists: Map<string, TidalArtist>; albums: Map<string, TidalAlbum> };
+
+/** Tracks from a /tracks filter, 20 per request. include "artists,albums" brings each track's artists and albums in the same request */
+const trackBatch = async (filter: "isrc" | "id", values: string[], include: string): Promise<TrackBatch> => {
+	const out: TrackBatch = { tracks: [], artists: new Map(), albums: new Map() };
 	await Promise.all(
-		chunks(isrcs, 20).map(async (chunk) => {
-			const doc = await get(`/tracks?countryCode=${WW}&filter[isrc]=${chunk.map(encodeURIComponent).join(",")}&include=artists`);
-			for (const t of dataOf(doc)) tracks.push(toTrack(t));
-			for (const a of includedOf(doc, "artists")) artists.set(String(a.id), toArtist(a));
+		chunks(values, 20).map(async (chunk) => {
+			const doc = await get(
+				`/tracks?countryCode=${WW}&filter[${filter}]=${chunk.map(encodeURIComponent).join(",")}${include ? `&include=${include}` : ""}`,
+			);
+			for (const t of dataOf(doc)) if (t.type === "tracks") out.tracks.push(toTrack(t));
+			for (const a of includedOf(doc, "artists")) out.artists.set(String(a.id), toArtist(a));
+			for (const a of includedOf(doc, "albums")) out.albums.set(String(a.id), toAlbum(a));
 		}),
 	);
-	return { tracks, artists };
+	return out;
 };
 
-/** Tracks by id (WW), 20 per request, with their artists */
-export const tracksById = async (ids: string[]) => {
-	const tracks: TidalTrack[] = [];
-	const artists = new Map<string, TidalArtist>();
-	await Promise.all(
-		chunks(ids, 20).map(async (chunk) => {
-			const doc = await get(`/tracks?countryCode=${WW}&filter[id]=${chunk.join(",")}&include=artists`);
-			for (const t of dataOf(doc)) tracks.push(toTrack(t));
-			for (const a of includedOf(doc, "artists")) artists.set(String(a.id), toArtist(a));
-		}),
+/** Tracks by ISRC (WW), with their artists and albums. Several ISRCs in one request: TIDAL returns the most popular version of each */
+export const tracksByIsrc = (isrcs: string[]) => trackBatch("isrc", isrcs, "artists,albums");
+
+/** Tracks by id (WW). With include "": the track only (quick run) */
+export const tracksById = (ids: string[], include = "artists,albums") =>
+	trackBatch(
+		"id",
+		ids.filter((id) => /^\d+$/.test(id)),
+		include,
 	);
-	return { tracks, artists };
-};
 
 /** Artists by id (popularity and followers are the same in every country) */
 export const artistsById = async (ids: string[]) => {
@@ -218,7 +251,15 @@ export const searchTrackIds = async (query: string) => {
 };
 
 /** Album as the plugin uses it */
-export type TidalAlbum = { id: string; title: string; version: string | null; type: string | null; pop: number | null; barcode: string | null };
+export type TidalAlbum = {
+	id: string;
+	title: string;
+	version: string | null;
+	type: string | null;
+	pop: number | null;
+	barcode: string | null;
+	artistIds: string[];
+};
 export const toAlbum = (r: JsonApiResource): TidalAlbum => {
 	const a = r.attributes ?? {};
 	return {
@@ -227,47 +268,89 @@ export const toAlbum = (r: JsonApiResource): TidalAlbum => {
 		version: a.version ?? null,
 		type: a.albumType ?? a.type ?? null,
 		pop: typeof a.popularity === "number" ? Math.round(a.popularity * 100) : null,
-		barcode: a.barcodeId ?? null,
+		barcode: a.barcodeId != null ? String(a.barcodeId) : null,
+		artistIds: idsOf(r.relationships?.artists),
 	};
 };
 
-/** Barcode variants: TIDAL may store a 12-digit UPC as 13 digits with a leading 0, or the other way round */
+/** Barcode without its leading zeros: TIDAL stores "00602577549045" (14 digits) for the UPC 602577549045 */
+export const barcodeKey = (code: string) => code.replace(/\D/g, "").replace(/^0+/, "");
+/** Forms sent to TIDAL: the barcode as written, and as 12, 13 and 14 digits */
 const barcodeVariants = (code: string) => {
+	const key = barcodeKey(code);
 	const v = new Set([code]);
-	if (code.length === 13 && code.startsWith("0")) v.add(code.slice(1));
-	if (code.length === 12) v.add("0" + code);
+	for (const n of [12, 13, 14]) if (key.length <= n) v.add(key.padStart(n, "0"));
 	return [...v];
 };
 
-/** Albums by barcode (UPC/EAN), WW, 20 per request. Returns barcode as given → album */
+/** Albums by barcode (UPC/EAN), WW, 20 per request. Returns barcode as given → album. Kept for the run */
 export const albumsByBarcode = async (codes: string[]) => {
 	const byCode = new Map<string, TidalAlbum>();
-	const variantOf = new Map<string, string>();
-	for (const c of codes) for (const v of barcodeVariants(c)) variantOf.set(v, c);
+	const todo = [...new Set(codes)].filter((c) => barcodeKey(c).length >= 8 && !cache.barcodes.has(barcodeKey(c)));
+	const found = new Map<string, TidalAlbum>();
 	await Promise.all(
-		chunks([...variantOf.keys()], 20).map(async (chunk) => {
+		chunks([...new Set(todo.flatMap(barcodeVariants))], 20).map(async (chunk) => {
 			const doc = await get(`/albums?countryCode=${WW}&filter[barcodeId]=${chunk.join(",")}`);
 			for (const a of dataOf(doc).map(toAlbum)) {
-				const original = a.barcode ? variantOf.get(a.barcode) : undefined;
-				if (original && !byCode.has(original)) byCode.set(original, a);
+				const key = a.barcode ? barcodeKey(a.barcode) : "";
+				const cur = found.get(key);
+				if (key && (!cur || (a.pop ?? -1) > (cur.pop ?? -1))) found.set(key, a);
 			}
 		}),
 	);
+	for (const c of todo) cache.barcodes.set(barcodeKey(c), found.get(barcodeKey(c)) ?? null);
+	for (const c of codes) {
+		const a = cache.barcodes.get(barcodeKey(c));
+		if (a) byCode.set(c, a);
+	}
 	return byCode;
 };
 
-/** An artist's albums, EPs and singles (WW) */
-export const artistAlbums = async (artistId: string, maxPages = 60) => {
-	const albums: TidalAlbum[] = [];
-	let path: string | undefined = `/artists/${artistId}/relationships/albums?countryCode=${WW}&include=albums`;
-	let pages = 0;
-	while (path && pages < maxPages) {
-		const doc = await get(path);
-		pages++;
-		for (const a of includedOf(doc, "albums")) albums.push(toAlbum(a));
-		path = nextPath(doc?.links?.next);
+/** Albums by id (WW), 20 per request (quick run, search results) */
+export const albumsById = async (ids: string[]) => {
+	const albums = new Map<string, TidalAlbum>();
+	await Promise.all(
+		chunks(
+			[...new Set(ids)].filter((id) => /^\d+$/.test(id)),
+			20,
+		).map(async (chunk) => {
+			const doc = await get(`/albums?countryCode=${WW}&filter[id]=${chunk.join(",")}`);
+			for (const a of dataOf(doc)) if (a.type === "albums") albums.set(String(a.id), toAlbum(a));
+		}),
+	);
+	return albums;
+};
+
+/** Albums found by a title search (FR), with their artists. Popularity must then be read in WW (albumsById) */
+export const searchAlbums = async (query: string) => {
+	const doc = await get(
+		`/searchResults?countryCode=${SEARCH_CC}&explicitFilter=INCLUDE&filter[query]=${encodeURIComponent(query)}&include=albums,albums.artists`,
+	);
+	const artists = new Map(includedOf(doc, "artists").map((a) => [String(a.id), toArtist(a)] as const));
+	return { albums: includedOf(doc, "albums").map(toAlbum), artists };
+};
+
+/** An artist's albums, EPs and singles (WW). Kept for the run */
+export const artistAlbums = (artistId: string, maxPages = 60) => {
+	let p = cache.discographies.get(artistId);
+	if (!p) {
+		p = (async () => {
+			const albums: TidalAlbum[] = [];
+			let path: string | undefined = `/artists/${artistId}/relationships/albums?countryCode=${WW}&include=albums`;
+			let pages = 0;
+			while (path && pages < maxPages) {
+				const doc = await get(path);
+				pages++;
+				for (const a of includedOf(doc, "albums")) albums.push(toAlbum(a));
+				path = nextPath(doc?.links?.next);
+			}
+			return { albums, pages, complete: !path };
+		})();
+		// A failed request must not stay in the cache
+		p.catch(() => cache.discographies.delete(artistId));
+		cache.discographies.set(artistId, p);
 	}
-	return { albums, pages, complete: !path };
+	return p;
 };
 
 /** An artist's whole catalogue (WW), one copy per recording (collapseBy=FINGERPRINT keeps the most popular copy) */

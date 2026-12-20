@@ -1,6 +1,6 @@
 # Popularity Tags for Local Library
 
-`@damocles-fr/popularity-tags-local-library` · **Dev 0.4.0** (dev store only)
+`@damocles-fr/popularity-tags-local-library` · **Dev 0.5.0** (dev store only)
 
 TIDAL popularity for the music files on your disk. The plugin reads the tags of your `.flac` and `.mp3` files, finds the most popular TIDAL version of each song (worldwide score, 0 to 100) and writes a text file that **Mp3tag** imports into your files. The plugin itself never changes a music file.
 
@@ -24,7 +24,7 @@ The disk access is all in two files, [`files.native.ts`](src/files.native.ts) an
 ## What it does
 
 1. **Reads your files (read only)**: title, artist, album artist, ISRC, TIDAL link in the comment, year, and existing `TIDAL_*` fields.
-2. **Asks TIDAL**, for each album artist (or for each artist, on compilations):
+2. **Asks TIDAL** (complete run), for each album artist (or for each track's main artist, on compilations and when ALBUMARTIST is empty):
    - the file ISRCs, 20 per request: the most popular version of each ISRC, and the artist's TIDAL id;
    - the artist's whole catalogue (worldwide, one copy per recording);
    - for each file, the versions of the same song (same title or one of its ISRCs):
@@ -33,12 +33,27 @@ The disk access is all in two files, [`files.native.ts`](src/files.native.ts) an
      - Only the words in brackets, after " - " and in TIDAL's version field are used for this, so a song called "Live Forever" stays a studio song.
      - Generic titles (Intro, Interlude, Untitled…) are matched only through their own ISRC or TIDAL link.
      - An ISRC that belongs to another artist is ignored.
-   - a text search, only for files not found that way;
-   - the TIDAL album of each local album (files of one folder with the same ALBUM tag): by its barcode (`UPC` / `BARCODE` tag), else by its title in the artist's discography. Its popularity is that of the album's most popular edition (deluxe, remaster, anniversary…); live, remix or acoustic albums only match an album of the same kind, and a single with the same name is ignored for a local album of 3 files or more.
-3. **Writes the result files** in the output folder:
-   - `mp3tag-import-<date>.txt`: one line per file to update, for Mp3tag;
-   - `report-<date>.csv`: every file, what was found, old and new value, written or not and why;
-   - `summary-<date>.json`: counts, speed, problems, files that could not be read.
+   - a text search, only for files not found that way. Files still not found get the closest TIDAL titles in the report (last column), for a manual check;
+   - the TIDAL album of each local album (files of one folder with the same ALBUM tag), in this order:
+     1. its barcode (`UPC` / `BARCODE` tag);
+     2. the album of the file's own TIDAL track (TIDAL link in `COMMENT`), even when the titles differ;
+     3. its title in the album artist's discography (not for compilations);
+     4. the album of the file's ISRC on TIDAL, when the title is the same;
+     5. at the end of the run, an album search by title, kept only when exactly one album has that title and the right artist ("Various Artists" for a compilation).
+
+     The values are those of the album's most popular edition (deluxe, remaster, anniversary…). Live, remix or acoustic albums only match an album of the same kind, and a single with the same name is ignored for a local album of 3 files or more. All the files of one local album get the same album, also when it is a compilation spread over many artists.
+
+   - **Compilations** ("Various Artists" and similar in ALBUMARTIST): each track is matched in its own artist's catalogue, and the artist fields are those of that artist.
+
+### Quick run
+
+For the monthly update. Files that already have a `TIDAL_TRACKID` (and a value above 0) get the current values of that track, of their `TIDAL_ALBUMID` and of their `TIDAL_ARTISTID`, 20 files per request: about 2,300 requests for 39,000 files. The complete matching is still used for new files, files without a value, tracks from this year or last year (new versions still appear), and ids no longer on TIDAL.
+
+A quick run doesn't look for new, more popular versions or fill missing fields: run a complete run every few months. 3. **Writes the result files** in the output folder:
+
+- `mp3tag-import-<date>.txt`: one line per file to update, for Mp3tag;
+- `report-<date>.csv`: every file, what was found, old and new value, written or not and why;
+- `summary-<date>.json`: counts, speed, problems, files that could not be read.
 
 ## Fields
 
@@ -51,18 +66,20 @@ Only these fields are written (by Mp3tag), none of your other fields:
 | `TIDAL_POPULARITY_DATE`                                               | Date of the value (YYYY-MM-DD)                                                                           |
 | `TIDAL_KEY`                                                           | Musical key, e.g. `Am`, `F#`, `Eb`                                                                       |
 | `TIDAL_BPM`                                                           | Tempo                                                                                                    |
+| `TIDAL_MOOD`                                                          | TIDAL's tone tags, separated by `; `, only when TIDAL has some (often empty, then no field)              |
 | `TIDAL_EXPLICIT`                                                      | `Explicit` when the track is explicit, otherwise empty                                                   |
 | `TIDAL_AI`                                                            | `AI` when TIDAL marks the track as AI-generated, otherwise empty                                         |
-| `TIDAL_ALBUMID`                                                       | TIDAL id of the album (the edition with the same barcode or title, else the most popular edition)        |
+| `TIDAL_ALBUMID`                                                       | TIDAL id of the album's most popular edition (the one whose popularity is used, like `TIDAL_TRACKID`)    |
 | `TIDAL_ALBUM_POPULARITY`                                              | Worldwide popularity of the album's most popular edition, 0 to 100, the same in every track of the album |
 | `TIDAL_ALBUM_TYPE`                                                    | `Album`, `EP` or `Single`                                                                                |
-| `TIDAL_ARTISTID`, `TIDAL_ARTIST_POPULARITY`, `TIDAL_ARTIST_FOLLOWERS` | The album artist on TIDAL (followers rounded to 3 figures). Empty for compilations                       |
+| `TIDAL_ARTISTID`, `TIDAL_ARTIST_POPULARITY`, `TIDAL_ARTIST_FOLLOWERS` | The album artist on TIDAL (followers rounded to 3 figures). Compilations: the track's main artist        |
 
 ## When a file is rewritten
 
 - No value yet, or 0: always.
 - **Normal** rule: tracks from this year or last year are rewritten when the score moved by 1 point or more, older tracks from 4 points. Both thresholds are adjustable. A file is also rewritten when one of the fields above is missing, when the album or artist popularity moved by 5 points or more, or when the artist's followers moved by 10 % or more.
-- **Exact** rule: every difference.
+- **Exact** rule: every difference (the thresholds are then not used and greyed out).
+- An album or artist that isn't found this time (album removed from TIDAL, search miss) never erases the values a file already has: they are kept as they are.
 
 ## Use
 
@@ -72,7 +89,7 @@ Only these fields are written (by Mp3tag), none of your other fields:
    - **Choose…** an output folder outside them.
    - Problems show in red under the buttons.
 3. **Scan** reads the tags only and writes a short summary, with no TIDAL request.
-4. **Run** does everything, with a progress bar and a time estimate. Keep the TIDAL window visible while it runs, because TIDAL slows down hidden windows. **Stop** writes what was found so far.
+4. **Complete** matches every file (first run, then every few months). **Quick** refreshes the files that already have a TIDAL id (monthly). Both show a progress bar and a time estimate. Keep the TIDAL window visible while they run, because TIDAL slows down hidden windows. **Stop** writes what was found so far.
 5. In Mp3tag:
    - select the files;
    - **Convert > Text file - Tag**;
