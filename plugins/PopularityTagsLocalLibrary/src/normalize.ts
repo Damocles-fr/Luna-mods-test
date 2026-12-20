@@ -25,6 +25,18 @@ export const normName = (s: string | undefined | null) =>
 		.replace(/^the /, "")
 		.trim();
 
+/** Artist name, looser: also without "the" and "and" anywhere ("Mamas & Papas" = "The Mamas & The Papas") */
+export const normLoose = (s: string | undefined | null) => {
+	const n = normName(s)
+		.replace(/\b(the|and)\b/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	return n || normName(s);
+};
+
+/** Same artist name (loose comparison) */
+export const sameName = (a: string | undefined | null, b: string | undefined | null) => normLoose(a) !== "" && normLoose(a) === normLoose(b);
+
 /** Kinds of recording that are a different version of the song: such a file gets the score of its own version.
  * Everything else (remaster, deluxe, anniversary edition, radio/single edit, mono/stereo mix, explicit/clean,
  * re-recording...) is the same song: the most popular version wins. Rule decided by Romain on 2026-12-20. */

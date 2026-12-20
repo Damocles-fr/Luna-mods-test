@@ -124,6 +124,7 @@ const align = (
 	keyOf: (r: TrackResult) => string,
 	changed: (n: string[], o: string[]) => boolean,
 	what: string,
+	foundAlbums: Set<string>,
 ) => {
 	const groups = new Map<string, Row[]>();
 	for (const row of rows) {
@@ -145,7 +146,8 @@ const align = (
 		for (const row of group) {
 			if (row.d.write && row.d.values) {
 				fields.forEach((f, i) => (row.d.values![f] = values[i]));
-			} else if (joined(row.r.track.old) !== target) {
+			} else if (joined(row.r.track.old) !== target && (row.r.chosen || foundAlbums.has(localAlbumKey(row.r)))) {
+				// (a file not found gets the values only when songs of its local album were found: a lone misfiled file gets nothing)
 				// Only the group fields change: the file's own track fields are written back as they are
 				const v = Object.fromEntries(FIELDS.map((f) => [f, row.r.track.old[f] ?? ""])) as Record<Field, string>;
 				fields.forEach((f, i) => (v[f] = values[i]));
@@ -161,12 +163,15 @@ const moved = (n: string, o: string, points: number) => n !== "" && o !== "" && 
 export const decideAll = (results: TrackResult[]): Row[] => {
 	const rows = results.map((r) => ({ r, d: decide(r) }));
 	const exact = storage.writeMode === "exact";
+	const foundAlbums = new Set(results.filter((r) => r.chosen).map(localAlbumKey));
+	foundAlbums.delete("");
 	align(
 		rows,
 		ALBUM_FIELDS,
 		localAlbumKey,
 		(n, o) => (exact ? n.join("|") !== o.join("|") : moved(n[1], o[1], 5) || (o[1] === "" && n[1] !== "")),
 		"album",
+		foundAlbums,
 	);
 	align(
 		rows,
@@ -177,6 +182,7 @@ export const decideAll = (results: TrackResult[]): Row[] => {
 				? n.join("|") !== o.join("|")
 				: moved(n[1], o[1], 5) || (Number(o[2]) > 0 && Number(n[2]) > 0 && Math.abs(Number(n[2]) - Number(o[2])) / Number(o[2]) >= 0.1),
 		"artist",
+		foundAlbums,
 	);
 	return rows;
 };
@@ -246,7 +252,7 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 			r.album?.pop ?? "",
 			albumType(r.album?.type),
 			r.album ? `${r.album.title} (${r.album.id}, by ${r.album.via})` : "",
-			r.error ?? r.note ?? "",
+			[r.error ?? r.note, r.chosen ? "" : r.isrcElsewhere].filter((x) => x).join(" · "),
 			r.chosen ? "" : (r.suggestions ?? []).join(" / "),
 		]
 			.map(csvCell)

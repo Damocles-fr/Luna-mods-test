@@ -1,8 +1,9 @@
 import { matchAlbums, type AlbumResult } from "./albums";
 import type { LocalTrack } from "./library";
-import { kindsOf, norm, normFull, normName, sameKinds, similarity } from "./normalize";
+import { kindsOf, norm, normFull, normLoose, sameKinds, sameName, similarity } from "./normalize";
 import { logLine } from "./status";
 import {
+	albumTracks,
 	artistsById,
 	catalogue,
 	searchArtists,
@@ -16,7 +17,7 @@ import {
 	type TrackBatch,
 } from "./tidal";
 
-export type Source = "catalogue" | "isrc" | "id" | "search" | "refresh";
+export type Source = "catalogue" | "isrc" | "id" | "search" | "album" | "refresh";
 
 export type TrackResult = {
 	track: LocalTrack;
@@ -35,6 +36,8 @@ export type TrackResult = {
 	ownAlbums?: { album: TidalAlbum; via: "link" | "isrc" }[];
 	/** Not found: the closest TIDAL tracks, for a manual check in the report */
 	suggestions?: string[];
+	/** The file's ISRC is another artist's song on TIDAL (wrong tags?) */
+	isrcElsewhere?: string;
 };
 
 export type GroupStats = {
@@ -84,35 +87,41 @@ const resolveArtist = async (
 	isrcTracks: TidalTrack[],
 	isrcArtists: Map<string, TidalArtist>,
 ): Promise<{ artist?: TidalArtist; from?: GroupStats["artistFrom"]; catalogueTracks?: TidalTrack[]; pages?: number; complete?: boolean }> => {
-	const wanted = normName(name);
 	const votes = new Map<string, number>();
 	for (const t of isrcTracks)
 		for (const id of t.artistIds) {
 			const a = isrcArtists.get(id);
-			if (a && normName(a.name) === wanted) votes.set(id, (votes.get(id) ?? 0) + 1);
+			if (a && sameName(a.name, name)) votes.set(id, (votes.get(id) ?? 0) + 1);
 		}
 	if (votes.size) {
 		const id = [...votes.entries()].sort((a, b) => b[1] - a[1])[0][0];
 		return { artist: isrcArtists.get(id), from: "isrc" };
 	}
 
-	const found = (await searchArtists(name)).filter((a) => normName(a.name) === wanted);
+	// By name: every artist with that name (loose: "Mamas & Papas" also finds "The Mamas & The Papas"), biggest first.
+	// Each one is checked against its catalogue: an artist with none of our titles is never taken (homonyms, tribute bands)
+	const found = (await searchArtists(name)).filter((a) => sameName(a.name, name));
 	if (found.length === 0) return {};
-	if (found.length === 1) return { artist: found[0], from: "search" };
-
-	// Several artists with that name (e.g. three "AViVA"): one clearly bigger, or the one whose catalogue has the most of our titles
-	const byFollowers = [...found].sort((a, b) => (b.followers ?? 0) - (a.followers ?? 0));
-	if ((byFollowers[0].followers ?? 0) >= 1000 && (byFollowers[0].followers ?? 0) >= 10 * (byFollowers[1].followers ?? 0))
-		return { artist: byFollowers[0], from: "search" };
-	const titles = new Set(tracks.map((t) => norm(t.title)));
+	const bySize = [...found].sort((a, b) => (b.followers ?? 0) - (a.followers ?? 0));
+	const titles = new Set(tracks.map((t) => norm(t.title)).filter((t) => !GENERIC.test(t)));
+	// Only generic titles ("Intro"...): nothing to check, the biggest is taken
+	if (titles.size === 0) return { artist: bySize[0], from: "search" };
+	const enough = Math.max(1, Math.ceil(titles.size / 2));
 	let best: { artist: TidalArtist; hits: number; cat: Awaited<ReturnType<typeof catalogue>> } | undefined;
-	for (const a of byFollowers.slice(0, 4)) {
+	for (const a of bySize.slice(0, 4)) {
 		const cat = await catalogue(a.id);
 		const hits = new Set(cat.tracks.map((t) => norm(t.title)).filter((t) => titles.has(t))).size;
 		if (!best || hits > best.hits) best = { artist: a, hits, cat };
+		if (hits >= enough) break;
 	}
 	if (!best || best.hits === 0) return {};
-	return { artist: best.artist, from: "search+catalogue", catalogueTracks: best.cat.tracks, pages: best.cat.pages, complete: best.cat.complete };
+	return {
+		artist: best.artist,
+		from: found.length > 1 ? "search+catalogue" : "search",
+		catalogueTracks: best.cat.tracks,
+		pages: best.cat.pages,
+		complete: best.cat.complete,
+	};
 };
 
 /** Finds the most popular TIDAL version of every file of one album artist */
@@ -165,9 +174,9 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 	// An ISRC result counts only if it is by this artist (by id, or by name when the artist is unknown on TIDAL)
 	const isOurs = (t: TidalTrack, local: LocalTrack) => {
 		if (artist) return t.artistIds.includes(artist.id);
-		const names = new Set([normName(name), normName(local.artist.split(";")[0])].filter((n) => n !== ""));
+		const names = new Set([normLoose(name), normLoose(local.artist.split(";")[0])].filter((n) => n !== ""));
 		const known = t.artistIds.filter((id) => isrc.artists.has(id));
-		return known.length === 0 || known.some((id) => names.has(normName(isrc.artists.get(id)!.name)));
+		return known.length === 0 || known.some((id) => names.has(normLoose(isrc.artists.get(id)!.name)));
 	};
 
 	// 5. Each file: every version with the same title, or one of its ISRCs; the most popular wins
@@ -179,6 +188,7 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 		const generic = GENERIC.test(norm(local.title));
 		const titles = new Set(generic ? [] : [norm(local.title)]);
 		const ownAlbums: NonNullable<TrackResult["ownAlbums"]> = [];
+		let elsewhere: string | undefined;
 		for (const code of local.isrcs) {
 			const hit = bestByIsrc.get(code);
 			// A wrong ISRC in a tag would bring another artist's song: keep ISRC results by this artist (or any, when the artist is unknown)
@@ -186,6 +196,9 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 				exact.set(hit.id, hit);
 				if (!generic) titles.add(norm(hit.title));
 				for (const album of albumsOf(hit, isrc)) ownAlbums.push({ album, via: "isrc" });
+			} else if (hit) {
+				const by = hit.artistIds.map((id) => isrc.artists.get(id)?.name).filter((n) => n)[0];
+				elsewhere ??= `its ISRC ${code} is "${hit.title}" by ${by ?? "another artist"} on TIDAL: check its tags`;
 			}
 			for (const t of byIsrc.get(code) ?? []) {
 				exact.set(t.id, t);
@@ -217,7 +230,7 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 			pool = strict.length ? strict : byName.size === 1 ? [...byName.values()] : [];
 			if (!strict.length && byName.size > 1) ambiguous = byName.size;
 		}
-		const result: TrackResult = { track: local, candidates: pool.length, artist, ownAlbums };
+		const result: TrackResult = { track: local, candidates: pool.length, artist, ownAlbums, isrcElsewhere: elsewhere };
 		const withPop = pool.filter((t) => t.pop !== null);
 		if (withPop.length) {
 			withPop.sort(
@@ -255,9 +268,9 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 			const rejected: string[] = [];
 			if (hits.length) {
 				const { tracks: found, artists } = await tracksById(hits.slice(0, 20).map((h) => h.id));
-				const names = new Set([normName(name), normName(local.artist.split(";")[0])].filter((n) => n !== ""));
+				const names = new Set([normLoose(name), normLoose(local.artist.split(";")[0])].filter((n) => n !== ""));
 				const byArtist = (t: TidalTrack) =>
-					t.artistIds.some((id) => id === artist?.id || (artists.has(id) && names.has(normName(artists.get(id)!.name))));
+					t.artistIds.some((id) => id === artist?.id || (artists.has(id) && names.has(normLoose(artists.get(id)!.name))));
 				const ok = found.filter((t) => t.pop !== null && sameKind(kindsOf(local.title), t) && byArtist(t));
 				result.candidates = ok.length;
 				if (ok.length) {
@@ -272,7 +285,8 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 				}
 			}
 			const near = closest(local.title, catTracks);
-			result.suggestions = [...near, ...rejected].slice(0, 4);
+			// Without duplicates (the same TIDAL track can come from the catalogue and from the search)
+			result.suggestions = [...new Map([...near, ...rejected].map((d) => [/\[id (\w+)/.exec(d)?.[1] ?? d, d])).values()].slice(0, 4);
 		} catch (err) {
 			if (err instanceof StopError) throw err;
 			result.error = (err as Error).message;
@@ -281,5 +295,33 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 	}
 	// 7. Albums (popularity of the most popular edition, type, id)
 	await matchAlbums(results, artist, stats);
+
+	// 8. Files still not found, in an album known for sure (barcode or TIDAL link): that album's own track list.
+	// Helps when the artist is unknown or wrongly tagged ("Classical Album")
+	for (const result of results) {
+		if (result.chosen || result.error || !result.album || (result.album.via !== "barcode" && result.album.via !== "link")) continue;
+		const local = result.track;
+		try {
+			const items = (await albumTracks(result.album.id)).filter((t) => t.pop !== null && sameKind(kindsOf(local.title), t));
+			const scored = items
+				.map((t) => ({
+					t,
+					score: Math.max(similarity(norm(local.title), norm(t.title)), similarity(normFull(local.title), normFull(t.title, t.version))),
+				}))
+				.sort((a, b) => b.score - a.score || popOf(b.t) - popOf(a.t));
+			const best = scored[0];
+			// Same title, or clearly the closest one (no other title as close)
+			if (best && (best.score === 1 || (best.score >= 0.8 && (scored[1]?.score ?? 0) < best.score - 0.1))) {
+				const same = scored.filter((x) => x.score === best.score).map((x) => x.t);
+				result.chosen = same.sort((a, b) => popOf(b) - popOf(a))[0];
+				result.source = "album";
+				result.candidates = same.length;
+				result.note = best.score === 1 ? undefined : `title close to "${result.chosen.title}" in its album`;
+			}
+		} catch (err) {
+			if (err instanceof StopError) throw err;
+			logLine(`Album track list failed for ${result.album.title}: ${(err as Error).message}`);
+		}
+	}
 	return { results, stats };
 };

@@ -1,6 +1,6 @@
 # Popularity Tags for Local Library
 
-`@damocles-fr/popularity-tags-local-library` · **Dev 0.5.1** (dev store only)
+`@damocles-fr/popularity-tags-local-library` · **Dev 0.5.2** (dev store only)
 
 TIDAL popularity for the music files on your disk. The plugin reads the tags of your `.flac` and `.mp3` files, finds the most popular TIDAL version of each song (worldwide score, 0 to 100) and writes a text file that **Mp3tag** imports into your files. The plugin itself never changes a music file.
 
@@ -33,11 +33,12 @@ The disk access is all in two files, [`files.native.ts`](src/files.native.ts) an
      - Only the words in brackets, after " - " and in TIDAL's version field are used for this, so a song called "Live Forever" stays a studio song.
      - Generic titles (Intro, Interlude, Untitled…) are matched only through their own ISRC or TIDAL link.
      - An ISRC that belongs to another artist is ignored.
-   - a text search, only for files not found that way. Files still not found get the closest TIDAL titles in the report (last column), for a manual check;
+   - the artist's name is compared loosely ("Mamas & Papas" = "The Mamas & The Papas"); an artist found by name is only taken when its catalogue has some of the files' titles, so a homonym or a tribute band is never used;
+   - a text search, only for files not found that way, then, for a file in an album known for sure (barcode or TIDAL link), that album's own track list. Files still not found get the closest TIDAL titles in the report (last column), for a manual check;
    - the TIDAL album of each local album (files of one folder with the same ALBUM tag), in this order:
-     1. its barcode (`UPC` / `BARCODE` tag);
+     1. its barcode (`UPC` / `BARCODE` tag), when the files agree on it (in a home-made compilation each file may carry the barcode of the single it comes from);
      2. the album of the file's own TIDAL track (TIDAL link in `COMMENT`), even when the titles differ;
-     3. its title in the album artist's discography (not for compilations);
+     3. its title in the album artist's discography (not for compilations, and only when songs of that local album were found: a lone misfiled file gets nothing);
      4. the album of the file's ISRC on TIDAL, when the title is the same;
      5. at the end of the run, an album search by title, kept only when exactly one album has that title and the right artist ("Various Artists" for a compilation).
 
@@ -79,7 +80,10 @@ Only these fields are written (by Mp3tag), none of your other fields:
 - No value yet, or 0: always.
 - **Normal** rule: tracks from this year or last year are rewritten when the score moved by 1 point or more, older tracks from 4 points. Both thresholds are adjustable. A file is also rewritten when one of the fields above is missing, when the album or artist popularity moved by 5 points or more, or when the artist's followers moved by 10 % or more.
 - **Exact** rule: every difference (the thresholds are then not used and greyed out).
-- **One album value per local album, one artist value per artist.** All the files of a local album (same folder, same ALBUM tag) always hold the same album values, and all the files of one TIDAL artist the same artist values. The album value changes for all its files at once (Normal rule: 5 points or more; Exact rule: any difference) or for none; a newly added file gets the value its album already has. A file whose song wasn't found on TIDAL still gets the album and artist values, its other fields left as they are.
+- **One album value per local album, one artist value per artist.** All the files of a local album (same folder, same ALBUM tag) always hold the same album values, and all the files of one TIDAL artist the same artist values. The album value changes for all its files at once (Normal rule: 5 points or more; Exact rule: any difference) or for none; a newly added file gets the value its album already has. A file whose song wasn't found on TIDAL still gets the album and artist values, its other fields left as they are, when other songs of its local album were found. The report says when a file's ISRC belongs to another artist's song on TIDAL (wrong tags).
+
+Only `.flac` and `.mp3` files are read: when Mp3tag says "No matching entry" for an `.m4a` or for a song that wasn't found, nothing was meant to be written to that file.
+
 - An album or artist that isn't found this time (album removed from TIDAL, search miss) never erases the values a file already has: they are kept as they are.
 
 ## Use

@@ -21,6 +21,7 @@ export class StopError extends Error {
 const cache = {
 	barcodes: new Map<string, TidalAlbum | null>(),
 	discographies: new Map<string, Promise<{ albums: TidalAlbum[]; pages: number; complete: boolean }>>(),
+	albumTracks: new Map<string, Promise<TidalTrack[]>>(),
 };
 
 export const api = {
@@ -34,6 +35,7 @@ export const api = {
 		this.stopped = false;
 		cache.barcodes.clear();
 		cache.discographies.clear();
+		cache.albumTracks.clear();
 		this.parallel = Math.max(1, Math.min(6, Math.round(parallel) || 3));
 		this.requests = 0;
 		this.failures = 0;
@@ -365,4 +367,26 @@ export const catalogue = async (artistId: string, maxPages = 150) => {
 		path = nextPath(doc?.links?.next);
 	}
 	return { tracks, pages, complete: !path };
+};
+
+/** The tracks of one album (WW). Kept for the run */
+export const albumTracks = (albumId: string, maxPages = 10) => {
+	let p = cache.albumTracks.get(albumId);
+	if (!p) {
+		p = (async () => {
+			const tracks: TidalTrack[] = [];
+			let path: string | undefined = `/albums/${albumId}/relationships/items?countryCode=${WW}&include=items`;
+			let pages = 0;
+			while (path && pages < maxPages) {
+				const doc = await get(path);
+				pages++;
+				for (const t of includedOf(doc, "tracks")) tracks.push(toTrack(t));
+				path = nextPath(doc?.links?.next);
+			}
+			return tracks;
+		})();
+		p.catch(() => cache.albumTracks.delete(albumId));
+		cache.albumTracks.set(albumId, p);
+	}
+	return p;
 };

@@ -69,9 +69,24 @@ export const matchAlbums = async (results: TrackResult[], artist: TidalArtist | 
 		const compilation = files.every((r) => r.track.compilation);
 		const editions = compilation ? [] : discography.filter((a) => sameTitle(a, title));
 
-		// 1. Barcode
-		let fromCode: TidalAlbum | undefined;
-		for (const r of files) for (const c of r.track.upcs) fromCode ??= byCode.get(c);
+		// 1. Barcode, only when the files agree: in a home-made compilation ("B-Sides & Rarities") each file can carry the
+		// barcode of the release it comes from, which is not the album
+		const votes = new Map<string, { album: TidalAlbum; n: number }>();
+		let withCode = 0;
+		for (const r of files) {
+			if (r.track.upcs.length) withCode++;
+			for (const album of new Map(
+				r.track.upcs
+					.map((c) => byCode.get(c))
+					.filter((a): a is TidalAlbum => !!a)
+					.map((a) => [a.id, a]),
+			).values()) {
+				const v = votes.get(album.id) ?? votes.set(album.id, { album, n: 0 }).get(album.id)!;
+				v.n++;
+			}
+		}
+		const top = [...votes.values()].sort((a, b) => b.n - a.n)[0];
+		const fromCode = top && (withCode === 1 || top.n * 2 > withCode) ? top.album : undefined;
 		if (fromCode) {
 			const same = editions.filter((a) => norm(a.title) === norm(fromCode!.title));
 			const album = pick(files, [fromCode, ...same], "barcode", fromCode);
@@ -90,6 +105,10 @@ export const matchAlbums = async (results: TrackResult[], artist: TidalArtist | 
 			if (album) for (const r of files) r.album = album;
 			continue;
 		}
+
+		// The next ways rest on the title only: not for a local album where no song was found on TIDAL
+		// (a misfiled file, "Breaking Benjamin - The Diary of Jane" in "The Kinks\\Phobia", must not get The Kinks' album)
+		if (!files.some((r) => r.chosen)) continue;
 
 		// 3. Same title in the discography
 		const byTitle = pick(files, editions, "title");
