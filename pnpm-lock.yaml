@@ -45,7 +45,11 @@ importers:
 
   plugins/FullscreenButton: {}
 
+  plugins/LibraryPopularity: {}
+
   plugins/MiddleClickQueue: {}
+
+  plugins/NowPlayingBio: {}
 
   plugins/PopularityMeter: {}
 

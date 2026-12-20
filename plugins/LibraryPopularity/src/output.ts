@@ -1,0 +1,120 @@
+import type { TrackResult } from "./match";
+import { keyOf, round3 } from "./normalize";
+import { storage } from "./storage";
+
+/** Fields this plugin writes (through Mp3tag), in the order of the import file. Nothing else is ever written */
+export const FIELDS = [
+	"TIDAL_POPULARITY_WW",
+	"TIDAL_TRACKID",
+	"TIDAL_POPULARITY_DATE",
+	"TIDAL_KEY",
+	"TIDAL_BPM",
+	"TIDAL_EXPLICIT",
+	"TIDAL_AI",
+	"TIDAL_ARTISTID",
+	"TIDAL_ARTIST_POPULARITY",
+	"TIDAL_ARTIST_FOLLOWERS",
+] as const;
+type Field = (typeof FIELDS)[number];
+
+/** Separator in the import file: "|" cannot appear in a Windows path */
+const SEP = "|";
+export const MP3TAG_FORMAT = ["%_path%", ...FIELDS.map((f) => `%${f}%`)].join(SEP);
+
+export type Decision = { write: boolean; reason: string; values?: Record<Field, string> };
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const valuesOf = (r: TrackResult): Record<Field, string> => {
+	const t = r.chosen!;
+	const [key, scale] = (t.key ?? "").split("|");
+	return {
+		TIDAL_POPULARITY_WW: String(t.pop ?? ""),
+		TIDAL_TRACKID: t.id,
+		TIDAL_POPULARITY_DATE: today(),
+		TIDAL_KEY: keyOf(key, scale) ?? "",
+		TIDAL_BPM: t.bpm ? String(t.bpm) : "",
+		TIDAL_EXPLICIT: t.explicit ? "Explicit" : "",
+		TIDAL_AI: t.ai ? "AI" : "",
+		TIDAL_ARTISTID: r.artist?.id ?? "",
+		TIDAL_ARTIST_POPULARITY: r.artist?.pop != null ? String(r.artist.pop) : "",
+		TIDAL_ARTIST_FOLLOWERS: r.artist?.followers != null ? String(round3(r.artist.followers)) : "",
+	};
+};
+
+/** Should this file be rewritten? Empty or 0 always; recent tracks from 1 point; older tracks from 4 points (settings) */
+export const decide = (r: TrackResult): Decision => {
+	if (!r.chosen || r.chosen.pop === null) return { write: false, reason: r.error ? "error" : "not found" };
+	const values = valuesOf(r);
+	const old = r.track.old;
+	const oldPop = Number(old.TIDAL_POPULARITY_WW);
+	if (!old.TIDAL_POPULARITY_WW || !Number.isFinite(oldPop) || oldPop === 0) return { write: true, reason: "new", values };
+	const changed = FIELDS.filter((f) => f !== "TIDAL_POPULARITY_DATE" && (old[f] ?? "") !== values[f]);
+	if (changed.length === 0) return { write: false, reason: "unchanged" };
+	if (storage.writeMode === "exact") return { write: true, reason: `changed: ${changed.join(", ")}`, values };
+	const diff = Math.abs(Number(values.TIDAL_POPULARITY_WW) - oldPop);
+	const recent = r.track.year !== undefined && r.track.year >= new Date().getFullYear() - 1;
+	const threshold = recent ? storage.recentThreshold : storage.oldThreshold;
+	if (diff >= threshold) return { write: true, reason: `${recent ? "recent" : "older"} track, ${diff} point(s)`, values };
+	// A field we have now but the file doesn't (new in a later plugin version)
+	const missing = FIELDS.filter((f) => f !== "TIDAL_POPULARITY_DATE" && !old[f] && values[f]);
+	if (missing.length) return { write: true, reason: `missing: ${missing.join(", ")}`, values };
+	return { write: false, reason: `below threshold (${diff} < ${threshold})` };
+};
+
+/** Lines for Mp3tag's Convert > Text file - Tag, matched to files by %_path% */
+export const importFile = (rows: { r: TrackResult; d: Decision }[]) =>
+	rows
+		.filter(({ d }) => d.write && d.values)
+		.map(({ r, d }) => [r.track.path, ...FIELDS.map((f) => d.values![f].replace(/[|\r\n]/g, " "))].join(SEP))
+		.join("\r\n");
+
+const csvCell = (v: unknown) => {
+	const s = v === undefined || v === null ? "" : String(v);
+	return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** One line per file: what was found, the value, whether it is written and why */
+export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
+	const header = [
+		"path",
+		"album artist",
+		"title",
+		"isrc",
+		"status",
+		"source",
+		"candidates",
+		"old value",
+		"new value",
+		"write",
+		"reason",
+		"tidal id",
+		"tidal title",
+		"tidal version",
+		"tidal isrc",
+		"error",
+	];
+	const lines = rows.map(({ r, d }) =>
+		[
+			r.track.path,
+			r.track.albumArtist || r.track.groupName,
+			r.track.title,
+			r.track.isrcs.join(" "),
+			r.chosen ? "found" : r.error ? "error" : "not found",
+			r.source ?? "",
+			r.candidates,
+			r.track.old.TIDAL_POPULARITY_WW ?? "",
+			r.chosen?.pop ?? "",
+			d.write ? "yes" : "no",
+			d.reason,
+			r.chosen?.id ?? "",
+			r.chosen?.title ?? "",
+			r.chosen?.version ?? "",
+			r.chosen?.isrc ?? "",
+			r.error ?? "",
+		]
+			.map(csvCell)
+			.join(";"),
+	);
+	return [header.join(";"), ...lines].join("\r\n");
+};

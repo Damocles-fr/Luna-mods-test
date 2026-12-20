@@ -1,0 +1,111 @@
+import { listAudioFiles, readTagsBatch, type TagResult } from "./files.native";
+import { isrcsOf, normName, tidalIdOf, VARIOUS } from "./normalize";
+import { logLine, setDetail } from "./status";
+import { api, StopError } from "./tidal";
+
+/** One local file, as read from its tags */
+export type LocalTrack = {
+	path: string;
+	title: string;
+	artist: string;
+	albumArtist: string;
+	album: string;
+	isrcs: string[];
+	/** TIDAL id from a TIDAL link in COMMENT */
+	commentId?: string;
+	/** Release year (from ORIGINALDATE, DATE, YEAR...), for the "recent track" rule */
+	year?: number;
+	/** Current values of our TIDAL_* fields */
+	old: Record<string, string>;
+	/** Group (catalogue) the file belongs to */
+	groupName: string;
+	/** false for compilations ("Various Artists"): no artist fields */
+	realAlbumArtist: boolean;
+};
+
+const first = (fields: Record<string, string[]>, ...names: string[]) => {
+	for (const n of names) if (fields[n]?.length) return fields[n][0];
+	return "";
+};
+
+/** Main artist of an ARTIST value: first of several (";"), without "feat. ..." */
+const mainArtist = (artist: string) =>
+	artist
+		.split(";")[0]
+		.replace(/\s+(feat\.?|ft\.?|featuring)\s.*$/i, "")
+		.trim();
+
+const yearOf = (fields: Record<string, string[]>) => {
+	let best: number | undefined;
+	for (const n of ["ORIGINALDATE", "ORIGINALYEAR", "ORIGYEAR", "RELEASEDATE", "DATE", "YEAR"]) {
+		for (const v of fields[n] ?? []) {
+			const m = /\b(19|20)\d{2}\b/.exec(v);
+			if (m) best = Math.max(best ?? 0, Number(m[0]));
+		}
+	}
+	return best;
+};
+
+const toLocal = (r: TagResult): LocalTrack | undefined => {
+	const f = r.fields;
+	if (!f) return undefined;
+	const title = first(f, "TITLE");
+	const artist = first(f, "ARTIST");
+	const albumArtistTag = first(f, "ALBUMARTIST", "ALBUM ARTIST");
+	const various = albumArtistTag === "" || VARIOUS.test(albumArtistTag.trim());
+	const groupName = various ? mainArtist(artist) : albumArtistTag.trim();
+	const old: Record<string, string> = {};
+	for (const [k, v] of Object.entries(f)) if (k.startsWith("TIDAL_") && v.length) old[k] = v[0];
+	return {
+		path: r.path,
+		title,
+		artist,
+		albumArtist: albumArtistTag,
+		album: first(f, "ALBUM"),
+		isrcs: isrcsOf(f.ISRC),
+		commentId: tidalIdOf([...(f.COMMENT ?? []), ...(f.DESCRIPTION ?? [])]),
+		year: yearOf(f),
+		old,
+		groupName,
+		realAlbumArtist: !various,
+	};
+};
+
+export type ScanResult = { tracks: LocalTrack[]; unreadable: { path: string; error: string }[]; noTitle: string[]; folderErrors: string[] };
+
+/** Lists the library folders and reads every file's tags (read only) */
+export const scanLibrary = async (folders: string[]): Promise<ScanResult> => {
+	setDetail("Listing files…");
+	const { files, errors } = await listAudioFiles(folders);
+	for (const e of errors) logLine(`Folder problem: ${e}`);
+	logLine(`${files.length} .flac/.mp3 files found`);
+	const tracks: LocalTrack[] = [];
+	const unreadable: ScanResult["unreadable"] = [];
+	const noTitle: string[] = [];
+	const batch = 200;
+	for (let i = 0; i < files.length; i += batch) {
+		if (api.stopped) throw new StopError();
+		setDetail(`Reading tags: ${Math.min(i + batch, files.length)} / ${files.length}`);
+		for (const r of await readTagsBatch(files.slice(i, i + batch))) {
+			if (r.error) {
+				unreadable.push({ path: r.path, error: r.error });
+				continue;
+			}
+			const t = toLocal(r);
+			if (!t || !t.title || !t.groupName) noTitle.push(r.path);
+			else tracks.push(t);
+		}
+	}
+	return { tracks, unreadable, noTitle, folderErrors: errors };
+};
+
+/** Files grouped by album artist (or by artist for compilations) */
+export const groupTracks = (tracks: LocalTrack[]) => {
+	const groups = new Map<string, { name: string; tracks: LocalTrack[] }>();
+	for (const t of tracks) {
+		const key = normName(t.groupName);
+		if (!groups.has(key)) groups.set(key, { name: t.groupName, tracks: [] });
+		groups.get(key)!.tracks.push(t);
+	}
+	return [...groups.values()];
+};
