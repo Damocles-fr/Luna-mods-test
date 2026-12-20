@@ -1,6 +1,6 @@
 # Popularity Tags for Local Library
 
-`@damocles-fr/popularity-tags-local-library` · **Dev 0.2.0** (dev store only)
+`@damocles-fr/popularity-tags-local-library` · **Dev 0.3.0** (dev store only)
 
 TIDAL popularity for the music files on your disk. The plugin reads the tags of your `.flac` and `.mp3` files, finds the most popular TIDAL version of each song (worldwide score, 0 to 100) and writes a text file that **Mp3tag** imports into your files. The plugin itself never changes a music file.
 
@@ -27,10 +27,11 @@ The disk access is all in two files, [`files.native.ts`](src/files.native.ts) an
 2. **Asks TIDAL**, for each album artist (or for each artist, on compilations):
    - the file ISRCs, 20 per request: the most popular version of each ISRC, and the artist's TIDAL id;
    - the artist's whole catalogue (worldwide, one copy per recording);
-   - for each file, every version with the same title or one of its ISRCs (remasters, deluxe editions, best-ofs, singles). **The most popular one wins.**
-     - A studio file ignores live, remix, acoustic and instrumental versions.
-     - A remix file takes the song's best value, original included, but not the live versions.
-     - Generic titles (Intro, Interlude, Untitled…) are matched only through their own ISRC.
+   - for each file, the versions of the same song (same title or one of its ISRCs):
+     - **Same song, the most popular version wins:** remasters, deluxe and anniversary editions, best-ofs, singles, radio or single edits, mono or stereo mixes, re-recordings.
+     - **A different version keeps its own score:** live, acoustic or unplugged, demo or alternate take, session (e.g. "Hansa Session", "Like A Version"), a cappella, instrumental or karaoke, remix, sped up or slowed, orchestral, reprise, interlude, cover. Such a file takes the score of its own recording (its ISRC or TIDAL link), else the TIDAL version with the same details ("Get Out (Hansa Session)"), else the only version of that kind. Two or more candidates without an exact match (two different concerts) are left empty and listed in the report.
+     - Only the words in brackets, after " - " and in TIDAL's version field are used for this, so a song called "Live Forever" stays a studio song.
+     - Generic titles (Intro, Interlude, Untitled…) are matched only through their own ISRC or TIDAL link.
      - An ISRC that belongs to another artist is ignored.
    - a text search, only for files not found that way.
 3. **Writes the result files** in the output folder:

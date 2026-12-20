@@ -25,23 +25,46 @@ export const normName = (s: string | undefined | null) =>
 		.replace(/^the /, "")
 		.trim();
 
-/** Versions that are a different kind of recording: excluded unless the local file is that kind too */
-export const OTHER_KIND =
-	/\b(live|in concert|remix|remixed|remixx|mix|acoustic|unplugged|instrumental|karaoke|demo|alternate|alt\.? take|take \d+|session|rehearsal|backing track|a ?cappella|sped up|slowed|radio edit|reprise)\b/i;
-
+/** Kinds of recording that are a different version of the song: such a file gets the score of its own version.
+ * Everything else (remaster, deluxe, anniversary edition, radio/single edit, mono/stereo mix, explicit/clean,
+ * re-recording...) is the same song: the most popular version wins. Rule decided by Romain on 2026-12-20. */
 const KIND_FAMILIES: [string, RegExp][] = [
-	["live", /\b(live|in concert)\b/i],
-	["remix", /\b(remix|remixed|remixx|mix)\b/i],
-	["acoustic", /\b(acoustic|unplugged)\b/i],
-	["instrumental", /\b(instrumental|karaoke|backing track)\b/i],
-	["demo", /\b(demo|alternate|alt\.? take|take \d+|session|rehearsal)\b/i],
-	["a cappella", /\ba ?cappella\b/i],
-	["speed", /\b(sped up|slowed)\b/i],
-	["edit", /\bradio edit\b/i],
+	["live", /\b(live|in concert|en concert|en vivo|ao vivo|concert)\b/i],
+	["remix", /\b(remix(es|ed)?|remixx|rmx|club mix|extended mix|dub mix|dance mix|vip mix|bootleg|mash ?up|mixed|re-?edit|rework|nightcore)\b/i],
+	["acoustic", /\b(acoustic|acoustique|unplugged|stripped|piano version|piano mix)\b/i],
+	["instrumental", /\b(instrumental|karaoke|backing track|minus one)\b/i],
+	["demo", /\b(demo|alternate( take| version| mix)?|alt\.? take|take \d+|outtake|rehearsal|work ?tape|early version|rough mix|sketch)\b/i],
+	["session", /\b(sessions?|like a version|in studio|spotify singles?)\b/i],
+	["a cappella", /\b(a ?cappella|acapella|vocals? only)\b/i],
+	["speed", /\b(sped up|speed up|slowed|reverb|8d)\b/i],
+	["orchestral", /\b(orchestral|symphonic|orchestra version|with orchestra)\b/i],
 	["reprise", /\breprise\b/i],
+	["interlude", /\binterlude\b/i],
+	["cover", /\bcover\b/i],
 ];
-/** Kinds of recording named in a title or version ("live", "remix"...) */
-export const kindsOf = (text: string) => new Set(KIND_FAMILIES.filter(([, re]) => re.test(text)).map(([k]) => k));
+
+/** The parts of a title that describe the version: what is in brackets, after " - ", and TIDAL's version field.
+ * The main title is not used, so "Live Forever" or "Mixtape" are not taken for a live version or a remix */
+export const versionText = (title: string | undefined | null, version?: string | null) => {
+	const t = String(title ?? "");
+	const parts = [...t.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)].map((m) => m[1] ?? m[2] ?? "");
+	const dash = /\s[-–—]\s(.*)$/.exec(t.replace(/\(.*?\)|\[.*?\]/g, " "));
+	if (dash) parts.push(dash[1]);
+	if (version) parts.push(version);
+	return parts.join(" | ");
+};
+
+/** Kinds of a version ("live", "remix"...), empty for the studio song and its remasters / editions */
+export const kindsOf = (title: string | undefined | null, version?: string | null) => {
+	const text = versionText(title, version);
+	return new Set(KIND_FAMILIES.filter(([, re]) => re.test(text)).map(([k]) => k));
+};
+
+/** Same kinds (both studio, or both "live", or both "live + acoustic"...) */
+export const sameKinds = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((k) => b.has(k));
+
+/** Title with its version details, for comparison: "Get Out (Hansa Session)" = "Get Out" + version "Hansa Session" */
+export const normFull = (title: string | undefined | null, version?: string | null) => normName(`${title ?? ""} ${version ?? ""}`);
 
 /** Album artist values that mean "compilation": tracks are then grouped by their own artist */
 export const VARIOUS =

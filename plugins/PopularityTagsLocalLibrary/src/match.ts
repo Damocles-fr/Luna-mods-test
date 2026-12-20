@@ -1,5 +1,5 @@
 import type { LocalTrack } from "./library";
-import { kindsOf, norm, normName, OTHER_KIND } from "./normalize";
+import { kindsOf, norm, normFull, normName, sameKinds } from "./normalize";
 import { logLine } from "./status";
 import {
 	artistsById,
@@ -36,16 +36,13 @@ export type GroupStats = {
 	requests?: number;
 };
 
-const isOtherKind = (t: { title: string; version: string | null }) => OTHER_KIND.test(`${t.title} ${t.version ?? ""}`);
+/** Kinds of a TIDAL version ("live", "remix"...), empty for the studio song and its remasters / editions */
+const kindsOfTrack = (t: { title: string; version: string | null }) => kindsOf(t.title, t.version);
 
-/** Can this TIDAL version count for this local file? Studio file: studio versions only. A remix file: studio versions
- * (Romain's rule: the song's max, original included) and remixes, but not live or acoustic versions, etc. */
-const sameKind = (localTitle: string, t: { title: string; version: string | null }) => {
-	if (!isOtherKind(t)) return true;
-	const local = kindsOf(localTitle);
-	if (local.size === 0) return false;
-	return [...kindsOf(`${t.title} ${t.version ?? ""}`)].every((k) => local.has(k));
-};
+/** Can this TIDAL version give its score to this local file? Rule (Romain, 2026-12-20):
+ * - studio file: any studio version of the song (remaster, deluxe, edition, radio edit...): the most popular wins;
+ * - live, acoustic, demo, session, a cappella, instrumental, remix...: only a version of the same kind */
+const sameKind = (localKinds: Set<string>, t: { title: string; version: string | null }) => sameKinds(localKinds, kindsOfTrack(t));
 
 const popOf = (t: TidalTrack) => t.pop ?? -1;
 
@@ -169,11 +166,25 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 			if (hit && (norm(hit.title) === norm(local.title) || titles.has(norm(hit.title)) || (hit.isrc && local.isrcs.includes(hit.isrc))))
 				exact.set(hit.id, hit);
 		}
-		for (const title of titles) for (const t of byTitle.get(title) ?? []) if (sameKind(local.title, t)) byName.set(t.id, t);
+		const localKinds = kindsOf(local.title);
+		const other = localKinds.size > 0;
+		for (const title of titles) for (const t of byTitle.get(title) ?? []) if (sameKind(localKinds, t)) byName.set(t.id, t);
 
-		const all = [...exact.values(), ...[...byName.values()].filter((t) => !exact.has(t.id))];
-		const result: TrackResult = { track: local, candidates: all.length, artist: local.realAlbumArtist ? artist : undefined };
-		const withPop = all.filter((t) => t.pop !== null);
+		// A different version (live, acoustic, remix...): its own recording (its ISRC or TIDAL id) when known,
+		// else the same version by name ("Get Out (Hansa Session)"), else any version of that kind
+		let pool: TidalTrack[];
+		let ambiguous = 0;
+		if (!other) pool = [...exact.values(), ...[...byName.values()].filter((t) => !exact.has(t.id))];
+		else if (exact.size) pool = [...exact.values()];
+		else {
+			const full = normFull(local.title);
+			const strict = [...byName.values()].filter((t) => normFull(t.title, t.version) === full);
+			// Without an exact match, a single version of that kind is taken; several (two different concerts...) are ambiguous
+			pool = strict.length ? strict : byName.size === 1 ? [...byName.values()] : [];
+			if (!strict.length && byName.size > 1) ambiguous = byName.size;
+		}
+		const result: TrackResult = { track: local, candidates: pool.length, artist: local.realAlbumArtist ? artist : undefined };
+		const withPop = pool.filter((t) => t.pop !== null);
 		if (withPop.length) {
 			withPop.sort(
 				(a, b) => popOf(b) - popOf(a) || Number(!!b.isrc && local.isrcs.includes(b.isrc)) - Number(!!a.isrc && local.isrcs.includes(a.isrc)),
@@ -184,7 +195,10 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 				: bestByIsrc.get(result.chosen.isrc ?? "")?.id === result.chosen.id
 					? "isrc"
 					: "id";
-		} else if (generic) result.note = "generic title (Intro, Interlude…): matched only by its ISRC or TIDAL id";
+			if (other && !exact.size && normFull(result.chosen.title, result.chosen.version) !== normFull(local.title))
+				result.note = `same kind of version (${[...localKinds].join(", ")}), version details differ`;
+		} else if (ambiguous) result.note = `${ambiguous} ${[...localKinds].join(", ")} versions on TIDAL, none with the same details: left empty`;
+		else if (generic) result.note = "generic title (Intro, Interlude…): matched only by its ISRC or TIDAL id";
 		else toSearch.push(result);
 		results.push(result);
 	}
@@ -200,7 +214,7 @@ export const matchGroup = async (name: string, tracks: LocalTrack[]): Promise<{ 
 			const ok = found.filter(
 				(t) =>
 					t.pop !== null &&
-					sameKind(local.title, t) &&
+					sameKind(kindsOf(local.title), t) &&
 					t.artistIds.some((id) => id === artist?.id || (artists.has(id) && names.has(normName(artists.get(id)!.name)))),
 			);
 			result.candidates = ok.length;
