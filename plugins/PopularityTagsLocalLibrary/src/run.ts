@@ -1,8 +1,8 @@
-import { writeOutputFile } from "./files.native";
+import { checkFolders, writeOutputFile } from "./files.native";
 import { groupTracks, scanLibrary, type LocalTrack } from "./library";
 import { matchGroup, type GroupStats, type TrackResult } from "./match";
 import { decide, importFile, MP3TAG_FORMAT, reportFile } from "./output";
-import { logLine, setDetail, setPhase, setRunning, status } from "./status";
+import { logLine, setDetail, setErrors, setPhase, setProgress, setRunning, status } from "./status";
 import { folderList, storage } from "./storage";
 import { api, StopError } from "./tidal";
 import { trace } from "./unloads";
@@ -24,16 +24,25 @@ export const stop = () => {
 /** scan: read the tags only (nothing is sent to TIDAL). full: scan + TIDAL + result files */
 export const run = async (mode: "scan" | "full") => {
 	if (status.running) return;
+	setRunning(true);
 	const folders = folderList();
-	if (!folders.length) return logLine("Add at least one library folder first.");
-	if (!storage.outputFolder.trim()) return logLine("Choose an output folder first.");
-	const out = storage.outputFolder.trim();
+	const out = String(storage.outputFolder ?? "").trim();
 	const name = stamp();
 	status.log.length = 0;
-	setRunning(true);
+	setErrors([]);
+	setProgress(null);
 	api.reset(storage.parallel);
 	const started = performance.now();
+	const write = (file: string, content: string, bom: boolean) => writeOutputFile(folders, out, file, content, bom);
 	try {
+		// 0. Folders: music folders read only, output folder outside them (checked again on the native side before every write)
+		setPhase("Checking the folders");
+		const check = await checkFolders(folders, out);
+		if (!check.ok) {
+			setErrors(check.errors);
+			setPhase("Not started", "Fix the folders above");
+			return;
+		}
 		// 1. Local files (read only)
 		setPhase("Reading your files");
 		const scan = await scanLibrary(folders);
@@ -48,7 +57,7 @@ export const run = async (mode: "scan" | "full") => {
 		if (scan.noTitle.length) logLine(`${scan.noTitle.length} files have no title or artist and are skipped (listed in the summary)`);
 
 		const summary: Record<string, unknown> = {
-			plugin: "LibraryPopularity",
+			plugin: "PopularityTagsLocalLibrary",
 			mode,
 			date: new Date().toISOString(),
 			folders,
@@ -67,7 +76,7 @@ export const run = async (mode: "scan" | "full") => {
 				.map((g) => ({ name: g.name, files: g.tracks.length }))
 				.sort((a, b) => b.files - a.files)
 				.slice(0, 50);
-			const path = await writeOutputFile(out, `scan-${name}.json`, JSON.stringify(summary, null, 1), false);
+			const path = await write(`scan-${name}.json`, JSON.stringify(summary, null, 1), false);
 			logLine(`Scan summary written: ${path}`);
 			setPhase("Done (scan only)", `${scan.tracks.length} files, ${groups.length} album artists`);
 			return;
@@ -75,14 +84,17 @@ export const run = async (mode: "scan" | "full") => {
 
 		// 2. TIDAL, a few album artists at a time
 		setPhase("Asking TIDAL");
+		setProgress(0);
 		const results: TrackResult[] = [];
 		const groupStats: (GroupStats & { name: string; files: number; error?: string })[] = [];
 		let next = 0;
 		let finished = 0;
 		let filesDone = 0;
 		const tidalStart = performance.now();
+		let found = 0;
+		let noArtist = 0;
 		const progress = () => {
-			const found = results.filter((r) => r.chosen).length;
+			setProgress(scan.tracks.length ? filesDone / scan.tracks.length : 1);
 			const elapsed = (performance.now() - tidalStart) / 1000;
 			const eta = filesDone ? (elapsed / filesDone) * (scan.tracks.length - filesDone) : 0;
 			setDetail(
@@ -96,13 +108,11 @@ export const run = async (mode: "scan" | "full") => {
 				try {
 					const { results: rs, stats } = await matchGroup(g.name, g.tracks);
 					results.push(...rs);
+					found += rs.filter((r) => r.chosen).length;
 					groupStats.push({ name: g.name, files: g.tracks.length, ...stats });
-					if (!stats.artistId) logLine(`${g.name}: artist not found on TIDAL, text search used`);
+					if (!stats.artistId) noArtist++;
 				} catch (err) {
-					if (err instanceof StopError || api.stopped) {
-						next--; // not done
-						break;
-					}
+					if (err instanceof StopError || api.stopped) break;
 					const message = (err as Error).message;
 					logLine(`${g.name}: ${message}`);
 					trace.warn(`Group ${g.name} failed`, err);
@@ -116,12 +126,12 @@ export const run = async (mode: "scan" | "full") => {
 		};
 		await Promise.all(Array.from({ length: api.parallel }, worker));
 		const stopped = api.stopped;
+		if (noArtist) logLine(`${noArtist} album artists not found on TIDAL by name or ISRC: their files went through text search (see the summary)`);
 
 		// 3. Result files
 		setPhase("Writing the result files");
 		const rows = results.map((r) => ({ r, d: decide(r) }));
 		const toWrite = rows.filter(({ d }) => d.write).length;
-		const found = results.filter((r) => r.chosen).length;
 		const bySource: Record<string, number> = {};
 		for (const r of results) if (r.source) bySource[r.source] = (bySource[r.source] ?? 0) + 1;
 		Object.assign(summary, {
@@ -140,21 +150,28 @@ export const run = async (mode: "scan" | "full") => {
 			mp3tagFormatString: MP3TAG_FORMAT,
 			albumArtistDetails: groupStats,
 		});
-		const importPath = await writeOutputFile(out, `mp3tag-import-${name}.txt`, importFile(rows), true);
-		const reportPath = await writeOutputFile(out, `report-${name}.csv`, reportFile(rows), true);
-		await writeOutputFile(out, `summary-${name}.json`, JSON.stringify(summary, null, 1), false);
-		await writeOutputFile(out, `mp3tag-format-string.txt`, MP3TAG_FORMAT, false);
-		logLine(`Mp3tag import file (${toWrite} files to update): ${importPath}`);
+		const imp = importFile(rows);
+		if (imp.skipped.length) {
+			summary.skippedPaths = imp.skipped;
+			logLine(`${imp.skipped.length} files left out of the import file: their path contains "|" or a line break`);
+		}
+		const importPath = await write(`mp3tag-import-${name}.txt`, imp.text, true);
+		const reportPath = await write(`report-${name}.csv`, reportFile(rows), true);
+		await write(`summary-${name}.json`, JSON.stringify(summary, null, 1), false);
+		await write(`mp3tag-format-string.txt`, MP3TAG_FORMAT, false);
+		setProgress(1);
+		logLine(`Mp3tag import file (${toWrite - imp.skipped.length} files to update): ${importPath}`);
 		logLine(`Report: ${reportPath}`);
 		setPhase(
 			stopped ? "Stopped (partial results written)" : "Done",
 			`${found} / ${results.length} files found on TIDAL, ${toWrite} to write · ${api.requests} requests in ${duration((performance.now() - started) / 1000)}`,
 		);
 	} catch (err) {
-		if (err instanceof StopError) setPhase("Stopped", "Nothing was written");
+		if (err instanceof StopError) setPhase("Stopped", "No result file was written");
 		else {
 			trace.err("Run failed", err);
-			setPhase("Failed", (err as Error).message);
+			logLine(`Failed: ${(err as Error)?.message ?? err}`);
+			setPhase("Failed", (err as Error)?.message ?? String(err));
 		}
 	} finally {
 		setRunning(false);

@@ -44,7 +44,7 @@ const valuesOf = (r: TrackResult): Record<Field, string> => {
 
 /** Should this file be rewritten? Empty or 0 always; recent tracks from 1 point; older tracks from 4 points (settings) */
 export const decide = (r: TrackResult): Decision => {
-	if (!r.chosen || r.chosen.pop === null) return { write: false, reason: r.error ? "error" : "not found" };
+	if (!r.chosen || r.chosen.pop === null) return { write: false, reason: r.error ? "error" : (r.note ?? "not found") };
 	const values = valuesOf(r);
 	const old = r.track.old;
 	const oldPop = Number(old.TIDAL_POPULARITY_WW);
@@ -63,11 +63,20 @@ export const decide = (r: TrackResult): Decision => {
 };
 
 /** Lines for Mp3tag's Convert > Text file - Tag, matched to files by %_path% */
-export const importFile = (rows: { r: TrackResult; d: Decision }[]) =>
-	rows
-		.filter(({ d }) => d.write && d.values)
-		.map(({ r, d }) => [r.track.path, ...FIELDS.map((f) => d.values![f].replace(/[|\r\n]/g, " "))].join(SEP))
-		.join("\r\n");
+export const importFile = (rows: { r: TrackResult; d: Decision }[]) => {
+	const lines: string[] = [];
+	const skipped: string[] = [];
+	for (const { r, d } of rows) {
+		if (!d.write || !d.values) continue;
+		// A path with the separator or a line break would break the line (impossible on Windows, possible on Linux)
+		if (/[|\r\n]/.test(r.track.path)) {
+			skipped.push(r.track.path);
+			continue;
+		}
+		lines.push([r.track.path, ...FIELDS.map((f) => d.values![f].replace(/[|\r\n]/g, " "))].join(SEP));
+	}
+	return { text: lines.join("\r\n"), skipped };
+};
 
 const csvCell = (v: unknown) => {
 	const s = v === undefined || v === null ? "" : String(v);
@@ -92,7 +101,7 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 		"tidal title",
 		"tidal version",
 		"tidal isrc",
-		"error",
+		"error or note",
 	];
 	const lines = rows.map(({ r, d }) =>
 		[
@@ -111,7 +120,7 @@ export const reportFile = (rows: { r: TrackResult; d: Decision }[]) => {
 			r.chosen?.title ?? "",
 			r.chosen?.version ?? "",
 			r.chosen?.isrc ?? "",
-			r.error ?? "",
+			r.error ?? r.note ?? "",
 		]
 			.map(csvCell)
 			.join(";"),

@@ -45,7 +45,7 @@ importers:
 
   plugins/FullscreenButton: {}
 
-  plugins/LibraryPopularity: {}
+  plugins/PopularityTagsLocalLibrary: {}
 
   plugins/MiddleClickQueue: {}
 

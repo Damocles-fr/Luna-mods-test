@@ -74,8 +74,22 @@ export const get = async (path: string): Promise<JsonApiDoc | null> => {
 				await sleep(1000 * 3 ** (attempt - 1));
 				continue;
 			}
-			if (res.ok) return (await res.json()) as JsonApiDoc;
+			if (res.ok) {
+				try {
+					return (await res.json()) as JsonApiDoc;
+				} catch (err) {
+					if (attempt >= 4) throw new Error(`TIDAL sent an unreadable answer: ${(err as Error).message}`);
+					await sleep(1000);
+					continue;
+				}
+			}
 			if (res.status === 404) return null;
+			if ((res.status === 401 || res.status === 403) && attempt < 3) {
+				// Login token renewed during a long run: get fresh headers and try again
+				logLine(`TIDAL ${res.status}, retrying with a fresh login`);
+				await sleep(2000);
+				continue;
+			}
 			if (res.status === 429) {
 				api.rateLimited++;
 				const wait = Math.min(120, Number(res.headers.get("retry-after")) || 10);

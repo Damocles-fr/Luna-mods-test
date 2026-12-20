@@ -1,0 +1,78 @@
+# Popularity Tags for Local Library
+
+`@damocles-fr/popularity-tags-local-library` · **Dev 0.2.0** (dev store only)
+
+TIDAL popularity for the music files on your disk. The plugin reads the tags of your `.flac` and `.mp3` files, finds the most popular TIDAL version of each song (worldwide score, 0 to 100) and writes a text file that **Mp3tag** imports into your files. The plugin itself never changes a music file.
+
+## Safety
+
+The disk access is all in two files, [`files.native.ts`](src/files.native.ts) and [`tagReader.ts`](src/tagReader.ts). Luna shows them and asks once before they may run.
+
+- **Music folders are read only.** Files are opened with the read-only flag, and only `.flac` and `.mp3` files whose real path is inside a music folder are opened. Only the tag area is read: pictures and audio are skipped. Nothing in a music folder is ever written, renamed or deleted.
+- **The output folder must be somewhere else.** It cannot be a music folder, be inside one, or contain one. Links are resolved and letter case is ignored on Windows. This is checked on the native side before every write, not only in the settings page.
+- **Result files only.** The plugin writes nothing but `.txt`, `.csv` and `.json` files with fixed names. Each is a new file and an existing one is never overwritten (a number is added instead), except the small `mp3tag-format-string.txt` note.
+- **No loops.** Links and junctions inside the music folders are not followed. Windows system folders (`$RECYCLE.BIN`, `System Volume Information`) are skipped, and folder depth is limited.
+- **Damaged or unusual files can't break the run.** Every size read from a file is checked against the file size and against hard limits, so a damaged file can't cause a huge memory use or an endless loop. The reader keeps whatever fields come before the damage, and files it can't read at all go in the summary. It was tested on 3,000 randomly damaged files and on hand-made cases:
+  - empty, truncated and random files;
+  - absurd tag and frame sizes;
+  - ID3v2.2 / 2.3 / 2.4 tags, including unsynchronisation and v2.4 tags with plain sizes;
+  - ISO-8859-1, UTF-16 with and without BOM, UTF-16BE and UTF-8 text, and multiple values;
+  - FLAC files with an ID3 tag in front, FLAC files named `.mp3`, Ogg files named `.flac`;
+  - ID3v1-only MP3s.
+- **TIDAL is read only.** Only GET requests, with your TIDAL login. The plugin limits how many run at once, waits when TIDAL asks it to, and retries on errors.
+
+## What it does
+
+1. **Reads your files (read only)**: title, artist, album artist, ISRC, TIDAL link in the comment, year, and existing `TIDAL_*` fields.
+2. **Asks TIDAL**, for each album artist (or for each artist, on compilations):
+   - the file ISRCs, 20 per request: the most popular version of each ISRC, and the artist's TIDAL id;
+   - the artist's whole catalogue (worldwide, one copy per recording);
+   - for each file, every version with the same title or one of its ISRCs (remasters, deluxe editions, best-ofs, singles). **The most popular one wins.**
+     - A studio file ignores live, remix, acoustic and instrumental versions.
+     - A remix file takes the song's best value, original included, but not the live versions.
+     - Generic titles (Intro, Interlude, Untitled…) are matched only through their own ISRC.
+     - An ISRC that belongs to another artist is ignored.
+   - a text search, only for files not found that way.
+3. **Writes the result files** in the output folder:
+   - `mp3tag-import-<date>.txt`: one line per file to update, for Mp3tag;
+   - `report-<date>.csv`: every file, what was found, old and new value, written or not and why;
+   - `summary-<date>.json`: counts, speed, problems, files that could not be read.
+
+## Fields
+
+Only these fields are written (by Mp3tag), none of your other fields:
+
+| Field                                                                 | Content                                                                            |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `TIDAL_POPULARITY_WW`                                                 | Worldwide popularity of the song's most popular version, 0 to 100                  |
+| `TIDAL_TRACKID`                                                       | TIDAL id of that version                                                           |
+| `TIDAL_POPULARITY_DATE`                                               | Date of the value (YYYY-MM-DD)                                                     |
+| `TIDAL_KEY`                                                           | Musical key, e.g. `Am`, `F#`, `Eb`                                                 |
+| `TIDAL_BPM`                                                           | Tempo                                                                              |
+| `TIDAL_EXPLICIT`                                                      | `Explicit` when the track is explicit, otherwise empty                             |
+| `TIDAL_AI`                                                            | `AI` when TIDAL marks the track as AI-generated, otherwise empty                   |
+| `TIDAL_ARTISTID`, `TIDAL_ARTIST_POPULARITY`, `TIDAL_ARTIST_FOLLOWERS` | The album artist on TIDAL (followers rounded to 3 figures). Empty for compilations |
+
+## When a file is rewritten
+
+- No value yet, or 0: always.
+- **Normal** rule: tracks from this year or last year are rewritten when the score moved by 1 point or more, older tracks from 4 points. Both thresholds are adjustable. A file is also rewritten when one of the fields above is missing.
+- **Exact** rule: every difference.
+
+## Use
+
+1. Install it from the dev store. Luna asks once whether the plugin may run its disk code: read the two files above first if you like.
+2. **Folders**:
+   - **Add…** your music folders. For a first test, add a single album.
+   - **Choose…** an output folder outside them.
+   - Problems show in red under the buttons.
+3. **Scan** reads the tags only and writes a short summary, with no TIDAL request.
+4. **Run** does everything, with a progress bar and a time estimate. Keep the TIDAL window visible while it runs, because TIDAL slows down hidden windows. **Stop** writes what was found so far.
+5. In Mp3tag:
+   - select the files;
+   - **Convert > Text file - Tag**;
+   - choose the `mp3tag-import` file and paste the format string shown in the settings.
+
+   Lines are matched to files by their path.
+
+Test on a copy of one album first.

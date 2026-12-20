@@ -1,6 +1,6 @@
 import { listAudioFiles, readTagsBatch, type TagResult } from "./files.native";
 import { isrcsOf, normName, tidalIdOf, VARIOUS } from "./normalize";
-import { logLine, setDetail } from "./status";
+import { logLine, setDetail, setProgress } from "./status";
 import { api, StopError } from "./tidal";
 
 /** One local file, as read from its tags */
@@ -76,8 +76,11 @@ export type ScanResult = { tracks: LocalTrack[]; unreadable: { path: string; err
 /** Lists the library folders and reads every file's tags (read only) */
 export const scanLibrary = async (folders: string[]): Promise<ScanResult> => {
 	setDetail("Listing files…");
-	const { files, errors } = await listAudioFiles(folders);
-	for (const e of errors) logLine(`Folder problem: ${e}`);
+	setProgress(null);
+	const { files, errors, skippedLinks } = await listAudioFiles(folders);
+	for (const e of errors.slice(0, 20)) logLine(`Folder problem: ${e}`);
+	if (errors.length > 20) logLine(`… ${errors.length - 20} more folder problems (in the summary)`);
+	if (skippedLinks) logLine(`${skippedLinks} links or junctions not followed`);
 	logLine(`${files.length} .flac/.mp3 files found`);
 	const tracks: LocalTrack[] = [];
 	const unreadable: ScanResult["unreadable"] = [];
@@ -85,8 +88,9 @@ export const scanLibrary = async (folders: string[]): Promise<ScanResult> => {
 	const batch = 200;
 	for (let i = 0; i < files.length; i += batch) {
 		if (api.stopped) throw new StopError();
-		setDetail(`Reading tags: ${Math.min(i + batch, files.length)} / ${files.length}`);
-		for (const r of await readTagsBatch(files.slice(i, i + batch))) {
+		setDetail(`Reading tags: ${i} / ${files.length} files`);
+		setProgress(files.length ? i / files.length : 0);
+		for (const r of await readTagsBatch(folders, files.slice(i, i + batch))) {
 			if (r.error) {
 				unreadable.push({ path: r.path, error: r.error });
 				continue;
@@ -96,6 +100,7 @@ export const scanLibrary = async (folders: string[]): Promise<ScanResult> => {
 			else tracks.push(t);
 		}
 	}
+	setProgress(1);
 	return { tracks, unreadable, noTitle, folderErrors: errors };
 };
 
