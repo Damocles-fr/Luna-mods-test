@@ -1,4 +1,4 @@
-/** Title or name for comparison: lower case, no accents, no "(...)", "[...]", " - suffix" or "feat. ...", only letters and digits */
+/** Title or name for comparison: lower case, no accents, no apostrophes, no "(...)", "[...]", " - suffix" or "feat. ...", only letters and digits */
 export const norm = (s: string | undefined | null): string => {
 	const n = String(s ?? "")
 		.toLowerCase()
@@ -8,6 +8,7 @@ export const norm = (s: string | undefined | null): string => {
 		.replace(/\s[-–—]\s.*$/, " ")
 		.replace(/\s(feat\.?|ft\.?|featuring)\s.*$/, " ")
 		.replace(/&/g, " and ")
+		.replace(/['’ʼ`´]/g, "")
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim();
 	// A title that is only brackets, e.g. "(Untitled)"
@@ -21,11 +22,12 @@ export const normName = (s: string | undefined | null) =>
 		.normalize("NFD")
 		.replace(/[\u0300-\u036f]/g, "")
 		.replace(/&/g, " and ")
+		.replace(/['’ʼ`´]/g, "")
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.replace(/^the /, "")
 		.trim();
 
-/** Artist name, looser: also without "the" and "and" anywhere ("Mamas & Papas" = "The Mamas & The Papas") */
+/** Artist name, looser: also without "the" and "and" anywhere ("The Mama's & The Papa's" = "The Mamas and the Papas") */
 export const normLoose = (s: string | undefined | null) => {
 	const n = normName(s)
 		.replace(/\b(the|and)\b/g, " ")
@@ -39,7 +41,7 @@ export const sameName = (a: string | undefined | null, b: string | undefined | n
 
 /** Kinds of recording that are a different version of the song: such a file gets the score of its own version.
  * Everything else (remaster, deluxe, anniversary edition, radio/single edit, mono/stereo mix, explicit/clean,
- * re-recording...) is the same song: the most popular version wins. Rule decided by Romain on 2026-12-20. */
+ * re-recording...) is the same song: the most popular version wins. */
 const KIND_FAMILIES: [string, RegExp][] = [
 	["live", /\b(live|in concert|en concert|en vivo|ao vivo|concert)\b/i],
 	["remix", /\b(remix(es|ed)?|remixx|rmx|club mix|extended mix|dub mix|dance mix|vip mix|bootleg|mash ?up|mixed|re-?edit|rework|nightcore)\b/i],

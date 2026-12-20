@@ -1,6 +1,6 @@
 # Popularity Tags for Local Library
 
-`@damocles-fr/popularity-tags-local-library` · **Dev 0.6.0** (dev store only)
+`@damocles-fr/popularity-tags-local-library` · **Dev 0.6.1** (dev store only)
 
 TIDAL popularity for the music files on your disk. The plugin reads the tags of your `.flac` and `.mp3` files, finds the most popular TIDAL version of each song (worldwide score, 0 to 100) and writes a text file that **Mp3tag** imports into your files. The plugin itself never changes a music file.
 
@@ -37,7 +37,7 @@ Each run writes, in the output folder:
 
 Files are taken by album artist (for compilations and an empty ALBUMARTIST, by the track's main artist):
 
-1. **Artist**: from the files' ISRCs (20 per request), else by name. Names are compared loosely ("Mamas & Papas" = "The Mamas & The Papas"), and an artist found by name is only taken when its catalogue has some of the files' titles, so a homonym or a tribute band is never used.
+1. **Artist**: from the files' ISRCs (20 per request), else by name. Names are compared loosely, without "the", "and", "&" or apostrophes ("The Mama's & The Papa's" = "The Mamas and the Papas"), and the files of all these spellings are matched together, and an artist found by name is only taken when its catalogue has some of the files' titles, so a homonym or a tribute band is never used.
 2. **Versions of each song** in the artist's whole catalogue (worldwide, one copy per recording), by title and by ISRC:
    - **Same song, the most popular version wins**: remasters, deluxe and anniversary editions, best-ofs, singles, radio or single edits, mono or stereo mixes, re-recordings.
    - **A different version keeps its own score**: live, acoustic or unplugged, demo or alternate take, session ("Hansa Session", "Like A Version"), a cappella, instrumental or karaoke, remix, sped up or slowed, orchestral, reprise, interlude, cover. Such a file takes the score of its own recording (its ISRC or TIDAL link), else the TIDAL version with the same details, else the only version of that kind. Two or more candidates without an exact match (two different concerts) are left empty and listed in the report.
@@ -98,3 +98,7 @@ Only these fields are written (by Mp3tag), none of your other fields:
 5. Start MusicBee again: it reads the new tags at startup.
 
 Test on a copy of one album first.
+
+## Show the values in MusicBee
+
+[MUSICBEE.md](MUSICBEE.md): the custom tags to define in MusicBee, and ready-made virtual tags that show the song, album and artist popularity and the artist's followers as bars (`━━━━━━━━━━━━━`), sortable.

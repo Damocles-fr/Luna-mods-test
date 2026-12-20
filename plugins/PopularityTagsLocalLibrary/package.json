@@ -1,6 +1,6 @@
 {
 	"name": "@damocles-fr/popularity-tags-local-library",
-	"version": "0.6.0-dev",
+	"version": "0.6.1-dev",
 	"description": "[Dev] TIDAL popularity tags for the .flac and .mp3 files on your disk: reads your tags (read only), finds each song's most popular TIDAL version and writes a file for Mp3tag to import.",
 	"homepage": "https://github.com/Damocles-fr/Luna-mods-test/tree/dev/plugins/PopularityTagsLocalLibrary",
 	"author": {

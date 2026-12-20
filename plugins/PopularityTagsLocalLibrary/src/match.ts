@@ -52,7 +52,7 @@ export type GroupStats = {
 /** Kinds of a TIDAL version ("live", "remix"...), empty for the studio song and its remasters / editions */
 const kindsOfTrack = (t: { title: string; version: string | null }) => kindsOf(t.title, t.version);
 
-/** Can this TIDAL version give its score to this local file? Rule (Romain, 2026-12-20):
+/** Can this TIDAL version give its score to this local file? Rule:
  * - studio file: any studio version of the song (remaster, deluxe, edition, radio edit...): the most popular wins;
  * - live, acoustic, demo, session, a cappella, instrumental, remix...: only a version of the same kind */
 const sameKind = (localKinds: Set<string>, t: { title: string; version: string | null }) => sameKinds(localKinds, kindsOfTrack(t));

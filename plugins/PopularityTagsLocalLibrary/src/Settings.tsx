@@ -269,6 +269,13 @@ export const Settings = () => {
 					<pre style={{ whiteSpace: "pre-wrap", userSelect: "text", wordBreak: "break-all", margin: "6px 0 0" }}>{MP3TAG_FORMAT}</pre>
 				</div>
 			</LunaSettings>
+
+			<LunaSettings title="MusicBee">
+				<div style={{ ...small, margin: "0 16px 16px" }}>
+					To see the values, define MusicBee custom tags for the fields you want, e.g. TIDAL Popularity = TIDAL_POPULARITY_WW. The guide MUSICBEE.md
+					(GitHub page of this plugin) lists them, with ready-made virtual tags that show the popularity as bars.
+				</div>
+			</LunaSettings>
 		</>
 	);
 };

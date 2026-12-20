@@ -1,5 +1,5 @@
 import { listAudioFiles, readTagsBatch, type TagResult } from "./files.native";
-import { isrcsOf, normName, tidalIdOf, VARIOUS } from "./normalize";
+import { isrcsOf, normLoose, tidalIdOf, VARIOUS } from "./normalize";
 import { logLine, setDetail, setProgress } from "./status";
 import { api, StopError } from "./tidal";
 
@@ -106,11 +106,12 @@ export const scanLibrary = async (folders: string[]): Promise<ScanResult> => {
 	return { tracks, unreadable, noTitle, folderErrors: errors };
 };
 
-/** Files grouped by album artist (or by artist for compilations) */
+/** Files grouped by album artist (or by artist for compilations). Spellings of one name ("The Mamas & the Papas",
+ * "The Mama's and The Papa's") make one group */
 export const groupTracks = (tracks: LocalTrack[]) => {
 	const groups = new Map<string, { name: string; tracks: LocalTrack[] }>();
 	for (const t of tracks) {
-		const key = normName(t.groupName);
+		const key = normLoose(t.groupName);
 		if (!groups.has(key)) groups.set(key, { name: t.groupName, tracks: [] });
 		groups.get(key)!.tracks.push(t);
 	}
