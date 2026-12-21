@@ -31,7 +31,7 @@
 
 <table>
 <tr>
-<td align="center" valign="top"><a href="screenshot/Exclusive%20Output%20Switch.webp"><img src="screenshot/Exclusive%20Output%20Switch.webp" height="80" alt="Exclusive Output Switch, one click in the player bar"></a><br><sub><b>Exclusive Output Switch</b> · one click in the player bar</sub></td>
+<td align="center" valign="top"><a href="screenshot/Exclusive%20Output%20Switch.webp"><img src="screenshot/Exclusive%20Output%20Switch.webp" height="80" alt="Exclusive Output Switch, one click in the player bar"></a><br><sub><b>Exclusive Output Switch</b> · one click in the player bar</sub></td><td align="center" valign="top"><a href="screenshot/Popularity%20Tags%20for%20Local%20Library.jpg"><img src="screenshot/Popularity%20Tags%20for%20Local%20Library.jpg" height="80" alt="Exclusive Output Switch, one click in the player bar"></a><br><sub><b>Exclusive Output Switch</b> · one click in the player bar</sub></td>
 </tr>
 </table>
 
